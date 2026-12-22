@@ -4,15 +4,13 @@
 
 > **Beta.** Funciona y está probado con un proyecto de prueba, pero es nuevo. No conectes todavía un proyecto que pueda enviar mensajes, gastar dinero o borrar. [Por qué](SECURITY.md).
 
+▶ [Mira el vídeo de 67 segundos](docs/xeito.mp4) (en inglés)
+
 *Xeito* (se dice «sheito») es «manera» o «maña» en gallego.
 
 Una sola bandeja para las preguntas de todos tus proyectos de Claude Code, en Naveta u Obsidian. El agente pregunta y recomienda. Tú contestas ahí y la respuesta llega sola al proyecto que toca.
 
 Es para quien lleva varios proyectos de Claude Code en la nube a la vez, también con dos cuentas de Claude, y no quiere abrir cada conversación para ver quién le espera.
-
-[![Ver el vídeo, 1 min 7 s](docs/video.png)](docs/xeito.mp4)
-
-Ver el vídeo (1 min 7 s, con sonido, en inglés).
 
 ## Qué tienes
 

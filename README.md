@@ -4,15 +4,13 @@
 
 > **Beta.** It works and it is tested with a trial project, but it is new. Do not connect a project that can send messages, spend money or delete yet. [Why](SECURITY.md).
 
+▶ [Watch the 67-second tour](docs/xeito.mp4)
+
 *Xeito* (say *SHAY-toh*) is Galician for a way of doing things, a knack.
 
 One inbox for the questions of all your Claude Code projects, in Naveta or Obsidian. An agent asks, with a recommendation. You answer there, and the answer reaches the right project on its own.
 
 It is for people who run several Claude Code cloud projects at once, also across two Claude accounts, and do not want to open each conversation to see who is waiting.
-
-[![Watch the video, 1 min 7 s](docs/video.png)](docs/xeito.mp4)
-
-Watch the video (1 min 7 s, with sound).
 
 ## What you get
 
