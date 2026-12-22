@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Create or extend an inbox, inside a clone of its private repository.
+
+  files.py init <folder> --lang en --repo owner/name
+  files.py add <folder> <project>
+  files.py connect <folder> <project> <fire URL>
+  files.py texts <folder> <project> --timezone Europe/Madrid
+  files.py obsidian <folder>
+
+init also refreshes the guide, the views and the workflow. It never touches questions, cards or decisions.
+The token is not an argument on purpose: it goes in the secrets of the repository, on the web.
+"""
+import argparse
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import unicodedata
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "assets"
+INCLUDE = re.compile(r"\{\{>([a-z-]+\.md)\}\}")
+TOKEN = re.compile(r"\{\{([a-z_]+)\}\}")
+FIRE = re.compile(r"https://api\.anthropic\.com/v1/claude_code/routines/trig_[A-Za-z0-9]+/fire")
+KEEP = ("p_", "s_", "r_", "u_", "v_", "c_", "f_", "b_", "t_", "z_", "inbox")
+
+
+def load(path):
+    """A template with the ones it includes: {{>file.md}} is another one of the same folder."""
+    text = path.read_text(encoding="utf-8")
+    for _ in range(3):  # an included file can include another one
+        text = INCLUDE.sub(lambda m: (path.parent / m.group(1)).read_text(encoding="utf-8").strip(), text)
+    return text
+
+
+def fill(path, lang, **values):
+    table = {**json.loads((ASSETS / "names.json").read_text(encoding="utf-8"))[lang], **values}
+    text = TOKEN.sub(lambda m: table.get(m.group(1), m.group(0)), load(path))
+    left = sorted(set(TOKEN.findall(text)))
+    if left:
+        sys.exit("missing values: " + ", ".join(left))
+    return text
+
+
+def put(path, text, replace=False):
+    if path.exists() and not replace:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    print(path.name)
+
+
+def read(folder):
+    path = folder / "xeito.json"
+    if not path.exists():
+        sys.exit("this folder has no xeito.json: run init first")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save(folder, config):
+    (folder / "xeito.json").write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def secret_name(project):
+    plain = unicodedata.normalize("NFKD", project).encode("ascii", "ignore").decode()
+    return "XEITO_" + (re.sub(r"[^A-Za-z0-9]+", "_", plain).strip("_").upper() or "PROJECT")
+
+
+def places(config, project=None):
+    n = config["names"]
+    link = lambda path: path.replace(" ", "%20")
+    values = {"repo": config["repo"], "inbox_url": n["f_questions"] + "/", "decisions_url": link(n["f_decisions"]), "guide_url": link(n["f_guide"])}
+    if project:
+        values |= {"project_name": project, "card_url": link(f"{n['f_projects']}/{project}.md")}
+    return values
+
+
+def init(folder, lang, repo):
+    if not folder.is_dir():
+        sys.exit("that folder does not exist: clone the private repository there first")
+    old = read(folder) if (folder / "xeito.json").exists() else {"projects": {}}
+    if old.get("lang", lang) != lang:
+        sys.exit("this inbox already exists in another language")
+    names = json.loads((ASSETS / "names.json").read_text(encoding="utf-8"))[lang]
+    config = {"version": 1, "lang": lang, "repo": repo, "names": {k: v for k, v in names.items() if k.startswith(KEEP)}, "projects": old["projects"]}
+    save(folder, config)
+    put(folder / names["f_guide"], fill(ASSETS / lang / "guide.md", lang, **places(config)), True)
+    put(folder / names["f_template"], fill(ASSETS / "files" / "question.md", lang), True)
+    put(folder / (names["inbox"] + ".base"), fill(ASSETS / "files" / "inbox.base", lang), True)
+    put(folder / ".github/workflows/xeito.yml", fill(ASSETS / "files" / "xeito.yml", lang), True)
+    put(folder / ".github/xeito/fire.py", (ASSETS / "files" / "fire.py").read_text(encoding="utf-8"), True)
+    put(folder / names["f_decisions"], f"# {names['decisions']}\n\n| {names['d_date']} | {names['p_project']} | {names['d_decision']} | {names['d_why']} |\n|---|---|---|---|\n")
+    put(folder / names["f_questions"] / ".gitkeep", "")
+    # Agents can push here, so nothing that Obsidian runs may come from the repository.
+    put(folder / ".gitignore", ".DS_Store\n.obsidian/\n.trash/\n", True)
+
+
+def add(folder, project):
+    config = read(folder)
+    if not re.fullmatch(r"[^\\/:*?\"<>|#^\[\]%.][^\\/:*?\"<>|#^\[\]%]*", project):
+        sys.exit("that project name cannot be a file name")
+    secret = secret_name(project)
+    if any(name != project and entry["secret"] == secret for name, entry in config["projects"].items()):
+        sys.exit(f"another project already uses the secret {secret}: choose another name")
+    config["projects"].setdefault(project, {"fire": "", "secret": secret})
+    save(folder, config)
+    put(folder / config["names"]["f_projects"] / (project + ".md"), fill(ASSETS / config["lang"] / "card.md", config["lang"]))
+    print("secret: " + secret)
+
+
+def connect(folder, project, url):
+    config = read(folder)
+    if project not in config["projects"]:
+        sys.exit("unknown project: run add first")
+    if not FIRE.fullmatch(url):
+        sys.exit("that is not the address of a Claude task")
+    config["projects"][project]["fire"] = url
+    save(folder, config)
+
+
+def texts(folder, project, timezone):
+    config = read(folder)
+    if project not in config["projects"]:
+        sys.exit("unknown project: run add first")
+    for name in ("project-instructions.md", "create-task.md"):
+        print(f"===== {name}\n" + fill(ASSETS / config["lang"] / name, config["lang"], timezone=timezone, **places(config, project)))
+
+
+def obsidian(folder):
+    read(folder)
+    tracked = subprocess.run(["git", "-C", str(folder), "ls-files", "--", ":(icase).obsidian"], capture_output=True, text=True).stdout.split("\n")[0]
+    if tracked:
+        sys.exit(f"the repository has {tracked}, which Obsidian would run: see who added it and take it out first")
+    source = ROOT.parent / "open" / "assets"
+    plugin = folder / ".obsidian/plugins/xeito"
+    shared = re.sub(r"^export ", "", (source / "panel.js").read_text(encoding="utf-8"), flags=re.M)
+    put(plugin / "main.js", "\n".join([shared, *((source / name).read_text(encoding="utf-8") for name in ("sync.js", "obsidian.js"))]), True)
+    version = json.loads((ROOT.parent.parent / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
+    manifest = {"id": "xeito", "name": "Xeito", "version": version, "minAppVersion": "1.7.2", "description": "Answer the questions of your Claude Code projects.", "author": "SoyDonOnega", "isDesktopOnly": True}
+    put(plugin / "manifest.json", json.dumps(manifest, indent=2) + "\n", True)
+    path = folder / ".obsidian/community-plugins.json"
+    active = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    put(path, json.dumps([*active, *([] if "xeito" in active else ["xeito"])]) + "\n", True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("init", "add", "connect", "texts", "obsidian"):
+        sub = commands.add_parser(name)
+        sub.add_argument("folder", type=pathlib.Path)
+        if name == "init":
+            sub.add_argument("--lang", required=True, choices=["en", "es"])
+            sub.add_argument("--repo", required=True)
+        elif name != "obsidian":
+            sub.add_argument("project")
+        if name == "connect":
+            sub.add_argument("url")
+        if name == "texts":
+            sub.add_argument("--timezone", required=True)
+    args = vars(parser.parse_args())
+    globals()[args.pop("command")](**args)
+
+
+if __name__ == "__main__":
+    main()

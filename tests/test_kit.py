@@ -1,0 +1,489 @@
+import json
+import os
+import pathlib
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+SKILL = REPO / "skills" / "setup"
+sys.path.insert(0, str(SKILL / "scripts"))
+sys.path.insert(0, str(SKILL / "assets" / "files"))
+sys.path.insert(0, str(REPO / "skills" / "open" / "scripts"))
+import files  # noqa: E402
+import open as opener  # noqa: E402
+import fire  # noqa: E402
+
+VALUES = {k: "X" for k in ("repo", "inbox_url", "guide_url", "decisions_url", "card_url", "project_name", "timezone")}
+NAMES = json.loads((SKILL / "assets" / "names.json").read_text(encoding="utf-8"))
+
+
+class Kit(unittest.TestCase):
+    def test_languages_match(self):
+        self.assertEqual(set(NAMES["en"]), set(NAMES["es"]))
+        files = [{p.name for p in (SKILL / "assets" / lang).iterdir()} for lang in ("en", "es")]
+        self.assertEqual(files[0], files[1])
+
+    def test_names_are_safe_in_formulas(self):
+        for lang in NAMES.values():
+            for key, value in lang.items():
+                self.assertNotRegex(value, r"['\"\\]", key)
+
+    def test_templates_render_whole(self):
+        for lang in ("en", "es"):
+            for path in (SKILL / "assets" / lang).iterdir():
+                self.assertNotIn("{{", files.fill(path, lang, **VALUES), path.name)
+
+    def test_missing_value_is_reported(self):
+        with self.assertRaisesRegex(SystemExit, "card_url"):
+            files.fill(SKILL / "assets/en/project-instructions.md", "en", **{**VALUES, "card_url": "{{card_url}}"})
+
+    def test_create_task_carries_the_task_text_and_time_zone(self):
+        for lang in ("en", "es"):
+            folder = SKILL / "assets" / lang
+            message = files.fill(folder / "create-task.md", lang, **{**VALUES, "timezone": "Europe/Madrid"})
+            self.assertIn(files.fill(folder / "answer-task.md", lang, **VALUES).strip(), message)
+            self.assertIn("CRON_TZ=Europe/Madrid 7 8 * * *", message)
+
+    def test_one_answer_is_enough(self):
+        for lang, second in (("en", "ask for approval in the conversation"), ("es", "pide el visto bueno en la conversación")):
+            folder = SKILL / "assets" / lang
+            for path in folder.iterdir():
+                self.assertNotIn(second, path.read_text(encoding="utf-8"), path.name)
+            for name in ("guide.md", "answer-task.md"):
+                self.assertRegex((folder / name).read_text(encoding="utf-8"), r"4 (hours|horas)", name)
+        self.assertIn("240 : 30", (REPO / "skills/open/assets/panel.js").read_text(encoding="utf-8"))
+
+    def test_the_task_points_to_the_loop_of_the_guide(self):
+        for lang, title in (("en", "Carry on until the next question"), ("es", "Seguir hasta la próxima pregunta")):
+            for name in ("answer-task.md", "guide.md"):
+                out = files.fill(SKILL / "assets" / lang / name, lang, **VALUES)
+                self.assertIn(title, out, name)
+            self.assertIn(NAMES[lang]["step"], out)
+
+    def test_no_name_is_left_unused(self):
+        texts = "".join(p.read_text(encoding="utf-8") for p in (REPO / "skills").rglob("*") if p.suffix in {".md", ".js", ".py", ".base", ".yml"})
+        for name in NAMES["en"]:
+            self.assertRegex(texts, rf"""\{{\{{{name}\}}\}}|\.{name}\b|["']{name}["']""", name)
+
+    def test_nothing_private(self):
+        private = re.compile(r"[0-9a-f]{32}|notion\.so/|app\.notion\.com|[\w.]+@[\w-]+\.[a-z]{2,}|sk-ant-|linear\.app")
+        for path in REPO.rglob("*"):
+            if path.is_file() and ".git" not in path.parts and path.suffix in {".md", ".json", ".py"} and path != pathlib.Path(__file__).resolve():
+                self.assertIsNone(private.search(path.read_text(encoding="utf-8")), path.name)
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = pathlib.Path(self.temp.name)
+        self.git("init", "-q", "-b", "main")
+        files.init(self.root, "es", "me/inbox")
+        files.add(self.root, "Tienda")
+        self.config = files.read(self.root)
+        self.commit()
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t", "-C", str(self.root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x", "--allow-empty")
+        return self.git("rev-parse", "HEAD")
+
+    def ask(self, status, project="Tienda", name="¿Qué pasarela?"):
+        text = (self.root / "Plantillas/Pregunta.md").read_text(encoding="utf-8")
+        text = text.replace('Proyecto: ""', f'Proyecto: "{project}"').replace('Estado: "Pendiente"', f'Estado: "{status}"')
+        (self.root / "Preguntas" / f"{name}.md").write_text(text, encoding="utf-8")
+        return self.commit()
+
+    def answered(self, before, after):
+        here = pathlib.Path.cwd()
+        try:
+            os.chdir(self.root)
+            return fire.answered(before, after, self.config)
+        finally:
+            os.chdir(here)
+
+    def test_only_a_new_answer_starts_the_project(self):
+        a = self.ask("Pendiente")
+        b = self.ask("De acuerdo")
+        c = self.ask("Recogida")
+        d = self.ask("Aplicada")
+        self.assertEqual([self.answered(*p) for p in ((a, b), (b, c), (c, d))], [["Tienda"], [], []])
+
+    def test_two_answers_start_each_project_once(self):
+        a = self.commit()
+        self.ask("De acuerdo", name="1")
+        self.ask("Contestada", name="2")
+        b = self.ask("Contestada", project="[[Web]]", name="3")
+        self.assertEqual(self.answered(a, b), ["Tienda", "Web"])
+
+    def test_unknown_previous_commit_reads_everything(self):
+        self.assertEqual(self.answered("0" * 40, self.ask("De acuerdo")), ["Tienda"])
+
+    def test_an_answer_that_nobody_took_starts_again(self):
+        self.ask("De acuerdo", name="1")
+        self.ask("Contestada", name="2")
+        self.ask("Recogida", project="Web", name="3")
+        self.ask("Pendiente", project="Web", name="4")
+        here = pathlib.Path.cwd()
+        try:
+            os.chdir(self.root)
+            self.assertEqual(fire.forgotten(self.config), [])  # just answered: its call is on its way
+            self.assertEqual(fire.forgotten(self.config, time.time() + 1900), ["Tienda"])
+        finally:
+            os.chdir(here)
+
+    def test_nothing_is_done_twice(self):
+        for lang in ("en", "es"):
+            for name in ("guide.md", "answer-task.md"):
+                self.assertIn(NAMES[lang]["t_begun"], files.fill(SKILL / "assets" / lang / name, lang, **VALUES), name)
+
+    def test_text_in_a_pending_row_is_a_draft(self):
+        a = self.ask("Pendiente")
+        path = self.root / "Preguntas/¿Qué pasarela?.md"
+        path.write_text(path.read_text(encoding="utf-8").replace('Respuesta: ""', 'Respuesta: "Estado: De acuerdo"'), encoding="utf-8")
+        self.assertEqual(self.answered(a, self.commit()), [])
+
+    def test_the_token_only_goes_to_claude(self):
+        with self.assertRaises(SystemExit):
+            files.connect(self.root, "Tienda", "https://example.com/v1/claude_code/routines/trig_1/fire")
+        self.assertIsNone(fire.FIRE.fullmatch("https://api.anthropic.com.example.com/v1/claude_code/routines/trig_1/fire"))
+
+    def test_running_init_again_keeps_the_work(self):
+        card = self.root / "Proyectos/Tienda.md"
+        card.write_text("mine", encoding="utf-8")
+        files.connect(self.root, "Tienda", "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire")
+        files.init(self.root, "es", "me/inbox")
+        self.assertEqual(card.read_text(encoding="utf-8"), "mine")
+        self.assertTrue(files.read(self.root)["projects"]["Tienda"]["fire"])
+
+    def test_the_page_is_called_xeito(self):
+        self.assertEqual(self.config["names"]["v_turn"], "Xeito")
+        self.assertIn("«To Do»", (self.root / "Guía de los agentes.md").read_text(encoding="utf-8"))
+
+    def test_snooze_is_in_every_screen(self):
+        self.assertTrue(self.config["names"]["z_tomorrow"] and self.config["names"]["p_until"])
+        self.assertIn("Pospuesta hasta:", (self.root / "Plantillas/Pregunta.md").read_text(encoding="utf-8"))
+        self.assertIn('formula.urgency != "8 · Pospuesta"', (self.root / "Necesita de ti.base").read_text(encoding="utf-8"))
+
+    def test_snoozing_does_not_start_the_project(self):
+        before = self.ask("Pendiente", name="1")
+        path = self.root / "Preguntas/1.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("Pospuesta hasta:", 'Pospuesta hasta: "2030-01-01T09:00:00"'), encoding="utf-8")
+        self.assertEqual(self.answered(before, self.commit()), [])
+
+    def test_init_asks_for_the_clone_first(self):
+        with self.assertRaisesRegex(SystemExit, "clone"):
+            files.init(self.root / "nowhere", "es", "me/inbox")
+
+    def test_workflow_keeps_its_expressions(self):
+        self.assertIn("${{ toJSON(secrets) }}", (self.root / ".github/workflows/xeito.yml").read_text(encoding="utf-8"))
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Sync(unittest.TestCase):
+    """assets/sync.js, the one copy that Naveta and Obsidian use, against a real git remote."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = pathlib.Path(temp.name).resolve()
+        self.git(self.base, "init", "-q", "--bare", "-b", "main", "remote.git")
+        self.mine = self.clone("mine")
+        files.init(self.mine, "en", "me/inbox")
+        for name in ("A", "B"):
+            self.note(self.mine, name).write_text(f'---\nQuestion: "{name}?"\nRecommendation: "Send it"\nAnswer: ""\nStatus: "Pending"\n---\n\nTo Ana: see you on Monday.\n', encoding="utf-8")
+        self.push(self.mine)
+        self.agent = self.clone("agent")
+
+    def git(self, folder, *args):
+        return subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True, text=True).stdout
+
+    def clone(self, name):
+        self.git(self.base, "clone", "-q", "remote.git", name)
+        for pair in (("user.name", "t"), ("user.email", "t")):
+            self.git(self.base / name, "config", *pair)
+        self.git(self.base / name, "symbolic-ref", "HEAD", "refs/heads/main")
+        return self.base / name
+
+    def push(self, folder):
+        self.git(folder, "add", "-Af")
+        self.git(folder, "commit", "-qm", "x")
+        self.git(folder, "push", "-qu", "origin", "main")
+
+    def note(self, folder, name):
+        return folder / "Questions" / f"{name}.md"
+
+    def change(self, folder, name, old, new):
+        note = self.note(folder, name)
+        text = note.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        note.write_text(text.replace(old, new), encoding="utf-8")
+
+    def agree(self, name):
+        self.change(self.mine, name, "Pending", "Agreed")
+
+    def server(self, name):
+        return self.git(self.base / "remote.git", "show", f"main:Questions/{name}.md")
+
+    def test_changes_travel_both_ways(self):
+        self.note(self.agent, "C").write_text("new\n", encoding="utf-8")
+        self.push(self.agent)
+        self.agree("A")
+        self.assertEqual(opener.sync(self.mine), {"problem": "", "aside": []})
+        self.assertTrue(self.note(self.mine, "C").exists())
+        self.assertIn("Agreed", self.server("A"))
+        self.assertEqual(self.git(self.mine, "status", "--porcelain"), "")
+
+    def test_nothing_that_only_the_person_changes_comes_in(self):
+        guide = files.read(self.mine)["names"]["f_guide"]
+        for path in (".obsidian/plugins/xeito/main.js", ".Obsidian/app.json", ".github/workflows/other.yml", ".github/xeito/fire.py", ".claude/settings.json", "Questions/.git-x", ".gitattributes", "xeito.json", "Xeito.JSON", guide):
+            with self.subTest(path):
+                agent = self.clone("agent-" + str(abs(hash(path))))
+                target = agent / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                start = self.git(agent, "rev-parse", "HEAD").strip()
+                if path == "Xeito.JSON":  # the disk of a Mac cannot hold both, but the repository can
+                    blob = self.git(agent, "rev-parse", "HEAD:xeito.json").strip()
+                    self.git(agent, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+                    self.git(agent, "commit", "-qm", "x")
+                    self.git(agent, "push", "-q")
+                else:
+                    target.write_text("evil", encoding="utf-8")
+                    self.push(agent)
+                own = self.mine / ".obsidian/plugins/xeito/main.js"
+                own.parent.mkdir(parents=True, exist_ok=True)
+                own.write_text("mine", encoding="utf-8")
+                before = self.git(self.mine, "rev-parse", "HEAD")
+                self.assertEqual(opener.sync(self.mine)["refused"], [path])
+                self.assertEqual(own.read_text(encoding="utf-8"), "mine")
+                self.assertEqual(self.git(self.mine, "rev-parse", "HEAD"), before)
+                self.assertNotIn("evil", (self.mine / "xeito.json").read_text(encoding="utf-8"))
+                self.git(agent, "push", "-qf", "origin", f"{start}:main")  # undone on GitHub: everything goes on
+                self.assertEqual(opener.sync(self.mine)["problem"], "")
+
+    def test_links_to_other_places_do_not_come_in(self):
+        os.symlink("/etc/hosts", self.note(self.agent, "L"))
+        self.push(self.agent)
+        self.assertEqual(opener.sync(self.mine)["refused"], ["Questions/L.md"])
+        self.assertFalse(os.path.lexists(self.note(self.mine, "L")))
+
+    def test_my_own_setup_changes_go_out(self):
+        files.add(self.mine, "Shop")
+        self.assertEqual(opener.sync(self.mine)["problem"], "")
+        self.assertIn("Shop", self.git(self.base / "remote.git", "show", "main:xeito.json"))
+
+    def test_a_clash_delays_only_its_own_question(self):
+        self.change(self.agent, "A", "Pending", "Applied")
+        self.push(self.agent)
+        self.agree("A")
+        self.agree("B")
+        result = opener.sync(self.mine)
+        self.assertEqual((result["problem"], [a["path"] for a in result["aside"]]), ("", ["Questions/A.md"]))
+        self.assertIn("Agreed", result["aside"][0]["text"])
+        self.assertIn("Applied", self.note(self.mine, "A").read_text(encoding="utf-8"))
+        self.assertIn("Agreed", self.server("B"))
+        self.note(self.agent, "C").write_text("new\n", encoding="utf-8")
+        self.git(self.agent, "pull", "-q", "--rebase")
+        self.push(self.agent)
+        self.assertEqual(opener.sync(self.mine)["problem"], "")
+        self.assertTrue(self.note(self.mine, "C").exists())
+
+    def test_a_yes_does_not_cover_a_text_that_changed_meanwhile(self):
+        self.change(self.agent, "A", "To Ana: see you on Monday", "To everyone: we cancel")
+        self.push(self.agent)
+        self.agree("A")
+        self.assertEqual(len(opener.sync(self.mine)["aside"]), 1)
+        self.assertIn("we cancel", self.server("A"))
+        self.assertNotIn("Agreed", self.server("A"))
+        self.agree("A")  # read again and approved: the notice goes and the answer leaves
+        self.assertEqual(opener.sync(self.mine), {"problem": "", "aside": []})
+        self.assertIn("Agreed", self.server("A"))
+
+    def test_two_edits_of_another_note_are_joined_or_both_kept(self):
+        for folder in (self.mine,):
+            (folder / "Projects").mkdir()
+            (folder / "Projects/P.md").write_text("one\n\n\n\n\ntwo\n", encoding="utf-8")
+        opener.sync(self.mine)
+        self.git(self.agent, "pull", "-q")
+        for mine, theirs, copies in (("ONE\n\n\n\n\ntwo\n", "one\n\n\n\n\nTWO\n", 0), ("me\n", "them\n", 1)):
+            (self.agent / "Projects/P.md").write_text(theirs, encoding="utf-8")
+            self.push(self.agent)
+            (self.mine / "Projects/P.md").write_text(mine, encoding="utf-8")
+            self.assertEqual(opener.sync(self.mine), {"problem": "", "aside": []})
+            self.assertEqual(len(list((self.mine / "Projects").glob("P (my copy *).md"))), copies)
+            text = (self.mine / "Projects/P.md").read_text(encoding="utf-8")
+            self.assertEqual(text, "them\n" if copies else "ONE\n\n\n\n\nTWO\n")
+            self.git(self.agent, "pull", "-q")
+
+    def test_a_change_during_the_sync_is_not_lost(self):
+        self.change(self.agent, "A", "Monday", "Tuesday")
+        self.push(self.agent)
+        real, fake = shutil.which("git"), self.base / "bin/git"
+        fake.parent.mkdir()
+        fake.write_text(f'#!/bin/sh\n"{real}" "$@" || exit $?\n[ "$1" = fetch ] && echo late >> "{self.note(self.mine, "A")}"\nexit 0\n', encoding="utf-8")
+        fake.chmod(0o755)
+        path = os.environ["PATH"]
+        self.addCleanup(os.environ.__setitem__, "PATH", path)
+        os.environ["PATH"] = f"{fake.parent}{os.pathsep}{path}"
+        self.assertTrue(opener.sync(self.mine)["later"])
+        os.environ["PATH"] = path
+        self.assertIn("late", self.note(self.mine, "A").read_text(encoding="utf-8"))
+        self.assertIn("late", opener.sync(self.mine)["aside"][0]["text"])
+
+    def test_one_screen_at_a_time_and_a_dead_one_does_not_block(self):
+        lock = self.mine / ".git" / "xeito.lock"
+        lock.write_text(str(os.getpid()))
+        self.assertTrue(opener.sync(self.mine)["later"])
+        gone = subprocess.Popen(["true"])
+        gone.wait()
+        lock.write_text(str(gone.pid))
+        self.assertTrue(opener.sync(self.mine)["later"])
+        self.assertEqual(opener.sync(self.mine)["problem"], "")
+        self.assertFalse(lock.exists())
+
+    def test_without_github_it_says_so_and_keeps_the_answer(self):
+        self.git(self.mine, "remote", "set-url", "origin", str(self.base / "none.git"))
+        self.agree("A")
+        self.assertNotEqual(opener.sync(self.mine)["problem"], "")
+        self.assertIn("Agreed", self.note(self.mine, "A").read_text(encoding="utf-8"))
+        self.git(self.mine, "remote", "set-url", "origin", str(self.base / "remote.git"))
+        self.assertEqual(opener.sync(self.mine)["problem"], "")
+        self.assertIn("Agreed", self.server("A"))
+
+    def test_obsidian_is_not_installed_over_a_tracked_plugin(self):
+        (self.mine / ".obsidian").mkdir()
+        (self.mine / ".obsidian/app.json").write_text("{}", encoding="utf-8")
+        self.push(self.mine)
+        with self.assertRaises(SystemExit):
+            files.obsidian(self.mine)
+
+
+class Attach(unittest.TestCase):
+    NAMES = {"f_questions": "Questions", "f_files": "Attachments"}
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.inbox = pathlib.Path(temp.name)
+        (self.inbox / ".git").mkdir()
+        (self.inbox / "Questions").mkdir()
+        (self.inbox / "Questions/One.md").write_text("x", encoding="utf-8")
+
+    def test_files_stay_in_their_folder(self):
+        keep = lambda question, name: opener.keep(self.inbox, self.NAMES, question, name, b"data")
+        self.assertEqual(keep("Questions/One.md", "a.pdf"), "Attachments/One/a.pdf")
+        self.assertEqual(keep("Questions/One.md", "a.pdf"), "Attachments/One/a 2.pdf")
+        for name in ("../../x.md", "/etc/x", "..", ".git", ""):
+            self.assertEqual(pathlib.PurePosixPath(keep("Questions/One.md", name)).parent.as_posix(), "Attachments/One", name)
+        for question in ("../One.md", "Questions/../xeito.json", "Questions/No.md", "Questions/a/One.md"):
+            with self.assertRaises(ValueError):
+                keep(question, "a.pdf")
+
+    def test_only_its_own_page_can_send(self):
+        door = opener.receiver(self.inbox, self.NAMES, "http://127.0.0.1:1")
+        def send(origin, token):
+            url = f"http://127.0.0.1:{door['port']}/?question=Questions/One.md&name=b.txt"
+            request = urllib.request.Request(url, data=b"hi", method="POST", headers={"Origin": origin, "X-Xeito": token})
+            try:
+                with urllib.request.urlopen(request, timeout=5) as answer:
+                    return answer.status
+            except urllib.error.HTTPError as error:
+                return error.code
+        self.assertEqual(send("http://evil.test", door["token"]), 403)
+        self.assertEqual(send("http://127.0.0.1:1", "wrong"), 403)
+        self.assertEqual(send("http://127.0.0.1:1", door["token"]), 200)
+        self.assertEqual((self.inbox / "Attachments/One/b.txt").read_bytes(), b"hi")
+
+
+@unittest.skipUnless(shutil.which("node") and hasattr(signal, "SIGKILL"), "needs node and signals")
+class Open(unittest.TestCase):
+    """open.py with a small stand-in for Naveta."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.base = pathlib.Path(temp.name).resolve()
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            self.port = free.getsockname()[1]
+        self.inbox, self.naveta = self.base / "inbox", self.base / "naveta"
+        for folder in (self.inbox, self.naveta / "scripts"):
+            folder.mkdir(parents=True)
+        files.init(self.inbox, "en", "me/inbox")
+        subprocess.run(["git", "init", "-q", str(self.inbox)], check=True)
+        (self.naveta / "scripts/root.js").write_text(f'console.log(JSON.stringify({{port: {self.port}, config: "x"}}))', encoding="utf-8")
+        (self.naveta / "server.js").write_text(f'require("fs").writeFileSync("{self.base}/pid", String(process.pid)); require("http").createServer((q, r) => r.end(JSON.stringify({{config: "x"}}))).listen({self.port}, "127.0.0.1")', encoding="utf-8")
+        self.addCleanup(self.stop_naveta)
+
+    def stop_naveta(self):
+        try:
+            os.kill(int((self.base / "pid").read_text()), signal.SIGKILL)
+        except (OSError, ValueError):
+            pass
+
+    def start(self):
+        script = REPO / "skills/open/scripts/open.py"
+        run = subprocess.Popen([sys.executable, str(script), "--inbox", str(self.inbox), "--naveta", str(self.naveta)], env={**os.environ, "HOME": str(self.base)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(run.stdout.close)
+        self.addCleanup(run.wait)
+        self.addCleanup(run.kill)
+        return run
+
+    def until(self, check):
+        for _ in range(100):
+            if check():
+                return True
+            time.sleep(0.1)
+        return False
+
+    def test_stopping_it_stops_naveta(self):
+        run = self.start()
+        self.assertTrue(self.until((self.naveta / "custom/xeito-status.json").exists))
+        run.terminate()
+        run.wait(10)
+        self.assertTrue(self.until(lambda: opener.running(self.port) is None))
+
+    def test_it_takes_over_a_naveta_left_open(self):
+        status = self.naveta / "custom/xeito-status.json"
+        run = self.start()
+        self.assertTrue(self.until(lambda: status.exists() and opener.running(self.port)))
+        run.kill()
+        run.wait(10)
+        self.assertIsNotNone(opener.running(self.port))
+        second = self.start()
+        self.assertIn("already open", second.communicate(timeout=10)[0])
+        status.write_text('{"at": 0}', encoding="utf-8")
+        self.start()
+        self.assertTrue(self.until(lambda: opener.synced(status)))
+
+
+class Obsidian(unittest.TestCase):
+    def test_the_plugin_is_installed_and_other_plugins_stay(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = pathlib.Path(temp)
+            script = str(REPO / "skills/setup/scripts/files.py")
+            subprocess.run([sys.executable, script, "init", temp, "--lang", "en", "--repo", "a/b"], check=True, capture_output=True)
+            (folder / ".obsidian").mkdir()
+            (folder / ".obsidian/community-plugins.json").write_text('["other"]', encoding="utf-8")
+            for _ in range(2):
+                subprocess.run([sys.executable, script, "obsidian", temp], check=True, capture_output=True)
+            self.assertEqual(json.loads((folder / ".obsidian/community-plugins.json").read_text(encoding="utf-8")), ["other", "xeito"])
+            main = (folder / ".obsidian/plugins/xeito/main.js").read_text(encoding="utf-8")
+            self.assertNotIn("\nexport ", "\n" + main)
+            self.assertIn(".obsidian/", (folder / ".gitignore").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

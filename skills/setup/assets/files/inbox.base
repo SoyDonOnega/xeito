@@ -1,0 +1,44 @@
+filters:
+  and:
+    - file.inFolder("{{f_questions}}")
+formulas:
+  urgency: 'if(note["{{p_status}}"] == "{{s_applied}}", "{{u_applied}}", if(note["{{p_status}}"] != "{{s_pending}}", "{{u_way}}", if(note["{{p_until}}"] && date(note["{{p_until}}"]) > now(), "{{u_snoozed}}", if(note["{{p_blocks}}"] == true, "{{u_blocks}}", if(note["{{p_due}}"], if(date(note["{{p_due}}"]) < today(), "{{u_overdue}}", if(date(note["{{p_due}}"]) <= today() + "3d", "{{u_soon}}", "{{u_time}}")), "{{u_none}}")))))'
+properties:
+  formula.urgency:
+    displayName: "{{p_urgency}}"
+views:
+  - type: table
+    name: "{{v_pending}}"
+    filters:
+      and:
+        - note["{{p_status}}"] == "{{s_pending}}"
+        - formula.urgency != "{{u_snoozed}}"
+    order: [formula.urgency, "{{p_project}}", "{{p_question}}", "{{p_rec}}", "{{p_answer}}", "{{p_files}}", "{{p_status}}", "{{p_due}}", "{{p_risk}}"]
+    sort:
+      - property: formula.urgency
+        direction: ASC
+  - type: table
+    name: "{{v_way}}"
+    filters:
+      and:
+        - note["{{p_status}}"] != "{{s_pending}}"
+        - note["{{p_status}}"] != "{{s_applied}}"
+    order: ["{{p_status}}", "{{p_project}}", "{{p_question}}", "{{p_answer}}", "{{p_files}}", "{{p_result}}", "{{p_taken}}"]
+  - type: table
+    name: "{{v_snoozed}}"
+    filters:
+      and:
+        - formula.urgency == "{{u_snoozed}}"
+    order: ["{{p_until}}", "{{p_project}}", "{{p_question}}", "{{p_rec}}", "{{p_due}}"]
+    sort:
+      - property: "{{p_until}}"
+        direction: ASC
+  - type: table
+    name: "{{v_done}}"
+    filters:
+      and:
+        - note["{{p_status}}"] == "{{s_applied}}"
+    order: ["{{p_project}}", "{{p_question}}", "{{p_answer}}", "{{p_files}}", "{{p_result}}", file.mtime]
+    sort:
+      - property: file.mtime
+        direction: DESC

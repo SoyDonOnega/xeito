@@ -1,0 +1,117 @@
+<h1><img src="docs/logo.png" alt="" width="40" height="40" align="top"> Xeito</h1>
+
+[Español](README.es.md)
+
+> **Beta.** It works and it is tested with a trial project, but it is new. Do not connect a project that can send messages, spend money or delete yet. [Why](SECURITY.md).
+
+*Xeito* (say *SHAY-toh*) is Galician for a way of doing things, a knack.
+
+One inbox for the questions of all your Claude Code projects, in Naveta or Obsidian. An agent asks, with a recommendation. You answer there, and the answer reaches the right project on its own.
+
+It is for people who run several Claude Code cloud projects at once, also across two Claude accounts, and do not want to open each conversation to see who is waiting.
+
+[![Watch the video, 1 min 7 s](docs/video.png)](docs/xeito.mp4)
+
+Watch the video (1 min 7 s, with sound).
+
+## What you get
+
+- **An inbox** in four sections that fold: To Do (what waits for you, by urgency), Doing (your answer is on its way), Waiting (snoozed) and Done.
+- **A card per project** with its plan, how it is going and its next step.
+- **A guide** that every agent reads: how to ask, how to receive an answer and what needs your yes.
+- **A log of decisions.**
+
+## Where you answer
+
+In Naveta, in Obsidian or in both. The questions are Markdown files in a private GitHub repository of yours, so both show the same.
+
+| Screen | What it is | How you open it |
+|---|---|---|
+| [Naveta](https://github.com/SoyDonOnega/naveta) | A page beside the chat | `/xeito:open`, next to Claude Code |
+| Obsidian, on a computer | A page in your vault | Its own plugin, which the setup installs |
+
+Naveta and Obsidian send your answer while they are open. In both, an octopus at the top right shows how many questions wait or have stopped, and takes you to them from any note. Cmd+Enter (Ctrl+Enter) sends the answer you are writing. You can attach files to it, up to 25 MB each.
+
+## Snooze
+
+Not now? Snooze a question and it leaves the list and the count until its time: in 3 hours, tomorrow at 9:00, on Monday at 9:00 or on a date you pick. It works like the threads of T3 Code:
+
+- The project carries on with everything else. A snoozed question is not an answer.
+- It comes back on its own at its time, or before if you wake it or something new makes it urgent.
+- Snoozed questions go to Waiting, with the time they come back.
+
+Use the clock at the top right of the question. You have 5 seconds to undo it.
+
+## Colours
+
+Four colours, always next to a word: red (blocks, overdue or stuck), orange (due in 3 days or less), blue (your answer is on its way) and green (applied).
+
+## How an answer travels
+
+1. The agent adds a question, with a recommendation and a due date. If it is a message, the question shows the exact text and who gets it. It carries on with something else.
+2. You press **Agreed**, or write an answer and send it. Once is enough: the question does not come back.
+3. A GitHub Action starts a scheduled task in that Claude project.
+4. The task picks it up, applies the answer, writes the result with a link and sets it to "Applied".
+5. The same run carries on with the plan until it needs you again, and asks in the inbox. You answer, it moves, it asks.
+6. If something stops elsewhere, such as a permission card or a person who has not replied, that also becomes a question.
+7. If nobody picks up an answer, the Action tries again every 3 hours, and once a day the task looks by itself.
+
+## Requirements
+
+- Claude Code with access to cloud projects and scheduled tasks.
+- A private GitHub repository, and git with access to it on your computer.
+- Python 3.9 or later on your computer. For Naveta, also Node 20 or later and [Naveta](https://github.com/SoyDonOnega/naveta) itself.
+- A Mac or Linux. It has been tested on a Mac only.
+
+## Install
+
+```
+claude plugin install xeito --marketplace SoyDonOnega/xeito
+```
+
+Then, in Claude Code:
+
+```
+/xeito:setup
+```
+
+Claude asks which screens you want, the language and your projects, and creates everything in your private repository. It then guides you through the connection of each project: a message that you paste in the project so that Claude creates its scheduled task, and the token of that task, which you save as a GitHub secret. At the end it tests that an answer arrives. Start with one project.
+
+| Command | What it does |
+|---|---|
+| `/xeito:setup` | Full setup |
+| `/xeito:setup add <project>` | Add a project |
+| `/xeito:setup check` | Test every project |
+| `/xeito:setup update` | Bring the guide and the task texts up to date |
+| `/xeito:setup remove` | Take it out |
+| `/xeito:open` | Open the inbox in Naveta |
+
+## Limits
+
+- Each answer starts a cloud run and uses your Claude plan. The scheduled runs do too, even when there is nothing to do. Carrying on with the plan uses the most: a run with code can take hours.
+- Claude's auto mode can still block an action that you approved in the inbox. Then a question takes you to the card, and you accept it in that conversation or do that step yourself.
+- The API trigger is experimental: Anthropic can change it. It has hourly limits per task and per account. See the [scheduled tasks docs](https://code.claude.com/docs/en/routines.md).
+- The token and its secret are set up by hand, once per project. Count about five minutes each.
+- An answer takes about a minute to be applied. Delivery is not guaranteed. If a run stops halfway, the next one takes it again after 4 hours. A red notice shows answers that nobody picked up in 30 minutes and work that has not moved for 4 hours.
+- Your answer also approves sending, spending and deleting, when the question shows it. Anyone who can edit the inbox can give that approval.
+
+Read [SECURITY.md](SECURITY.md) before you share the inbox with anyone.
+
+## Change it
+
+Every visible name is in `skills/setup/assets/names.json`. The texts are in `skills/setup/assets/en` and `skills/setup/assets/es`. Edit them before you run the setup.
+
+## What comes next
+
+See [ROADMAP.md](ROADMAP.md).
+
+## Develop
+
+```
+python3 -m unittest discover tests
+claude plugin validate .
+```
+
+## License
+
+MIT

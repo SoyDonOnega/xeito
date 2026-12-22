@@ -1,0 +1,13 @@
+{
+  "name": "xeito",
+  "owner": {
+    "name": "SoyDonOnega"
+  },
+  "description": "One inbox for the questions of all your Claude Code projects, in Naveta or Obsidian",
+  "plugins": [
+    {
+      "name": "xeito",
+      "source": "./"
+    }
+  ]
+}

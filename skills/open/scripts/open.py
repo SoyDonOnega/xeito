@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Open the inbox in Naveta and keep it in step with GitHub while Naveta runs.
+
+  open.py [--inbox <folder>] [--naveta <folder>]
+"""
+import argparse
+import hmac
+import http.server
+import json
+import os
+import pathlib
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+HERE = pathlib.Path(__file__).resolve().parent.parent
+MEMORY = pathlib.Path.home() / ".xeito.json"
+IMPORT = "import('/custom/xeito.js')"
+PULL_EVERY = 10
+STALE = 90  # seconds without news; panel.js warns after the same time
+LIMIT = 25 * 1024 * 1024  # panel.js has the same limit
+
+
+def git(folder, *args):
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true"}
+    try:
+        return subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, encoding="utf-8", env=env, timeout=180)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, 1, "", "git took too long")
+
+
+def sync(folder):
+    """One pass of assets/sync.js: {"problem", "aside", "refused"}, or {"later": true} if the next pass has to do it."""
+    try:
+        done = subprocess.run(["node", str(HERE / "assets" / "sync.js"), str(folder)], capture_output=True, text=True, encoding="utf-8", timeout=900)
+        return json.loads(done.stdout)
+    except subprocess.TimeoutExpired:
+        return {"problem": "git took too long"}
+    except ValueError:
+        return {"problem": done.stderr.strip() or "the sync failed"}
+
+
+def install(inbox, naveta):
+    config = json.loads((inbox / "xeito.json").read_text(encoding="utf-8"))
+    custom = naveta / "custom"
+    custom.mkdir(exist_ok=True)
+    shutil.copyfile(HERE / "assets" / "xeito.js", custom / "xeito.js")
+    shutil.copyfile(HERE / "assets" / "panel.js", custom / "xeito-panel.js")
+    (custom / "xeito.json").write_text(json.dumps({"vault": inbox.name, "names": config["names"]}, ensure_ascii=False), encoding="utf-8")
+    script = custom / "custom.js"
+    text = script.read_text(encoding="utf-8") if script.exists() else ""
+    if IMPORT not in text:
+        script.write_text(text + ("\n" if text and not text.endswith("\n") else "") + IMPORT + " // the xeito inbox\n", encoding="utf-8")
+
+
+def keep(inbox, names, question, name, data):
+    """Save a file attached to a question. Returns its path inside the inbox."""
+    note = pathlib.PurePosixPath(question)
+    if note.parts[:-1] != (names["f_questions"],) or note.suffix != ".md" or not (inbox / note).is_file():
+        raise ValueError("unknown question")
+    clean = pathlib.PurePosixPath(re.sub(r'[\\/:*?"<>|#^\[\]%\x00-\x1f]', "-", name).lstrip(". ") or "file")
+    folder = inbox / names["f_files"] / note.stem
+    folder.mkdir(parents=True, exist_ok=True)
+    stem, end, count = clean.stem[:100], clean.suffix[:11], 1
+    path = folder / (stem + end)
+    while path.exists():
+        count += 1
+        path = folder / f"{stem} {count}{end}"
+    part = inbox / ".git" / f"xeito-{secrets.token_hex(8)}"  # out of reach of a commit until it is whole
+    part.write_bytes(data)
+    os.replace(part, path)
+    return path.relative_to(inbox).as_posix()
+
+
+def receiver(inbox, names, origin):
+    """Naveta only takes images, so attached files come here. Only the page that has the token can send."""
+    token = secrets.token_urlsafe(24)
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def reply(self, code, text=""):
+            body = text.encode()
+            self.send_response(code)
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Headers", "x-xeito, content-type")
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_OPTIONS(self):
+            self.reply(204)
+
+        def do_POST(self):
+            self.close_connection = True
+            size = self.headers.get("Content-Length", "")
+            if self.headers.get("Origin") != origin or not hmac.compare_digest(self.headers.get("X-Xeito", "").encode(), token.encode()):
+                return self.reply(403)
+            if not size.isdigit() or int(size) > LIMIT:
+                return self.reply(413)
+            query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            data = self.rfile.read(int(size))
+            if len(data) != int(size):
+                return self.reply(400)
+            try:
+                self.reply(200, keep(inbox, names, query.get("question", ""), query.get("name", ""), data))
+            except (ValueError, OSError):
+                self.reply(400)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return {"port": server.server_address[1], "token": token}
+
+
+def running(port):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/config", timeout=2) as answer:
+            return json.load(answer).get("config")
+    except (OSError, ValueError):
+        return None
+
+
+def synced(status):
+    """Whether another copy of this script is still keeping the inbox in step."""
+    try:
+        return time.time() - json.loads(status.read_text(encoding="utf-8"))["at"] / 1000 < STALE
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def folder_of(given, key, sign, memory):
+    value = given or memory.get(key)
+    folder = pathlib.Path(value).expanduser().resolve() if value else None
+    if not folder or not (folder / sign).exists():
+        sys.exit(f"--{key} is needed: the folder that holds {sign}")
+    return folder
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--inbox")
+    parser.add_argument("--naveta")
+    args = parser.parse_args()
+    memory = json.loads(MEMORY.read_text(encoding="utf-8")) if MEMORY.exists() else {}
+    inbox = folder_of(args.inbox, "inbox", "xeito.json", memory)
+    naveta = folder_of(args.naveta, "naveta", "server.js", memory)
+    MEMORY.write_text(json.dumps({"inbox": str(inbox), "naveta": str(naveta)}, indent=2) + "\n", encoding="utf-8")
+
+    install(inbox, naveta)
+    made = subprocess.run(["node", str(naveta / "scripts/root.js"), "--open", str(inbox)], capture_output=True, text=True)
+    if made.returncode:
+        sys.exit(made.stderr)
+    info = json.loads(made.stdout)
+    address = f"http://127.0.0.1:{info['port']}"
+    status = naveta / "custom" / "xeito-status.json"
+    server = None
+    if running(info["port"]):
+        if synced(status):
+            sys.exit(f"already open: {address}")
+        # Naveta was left open on its own: use it, or no answer would leave this computer.
+    else:
+        server = subprocess.Popen(["node", str(naveta / "server.js"), "--config", info["config"]])
+
+    def alive():
+        if server:
+            return server.poll() is None
+        return any(running(info["port"]) or time.sleep(1) for _ in range(3))
+
+    for name in ("SIGTERM", "SIGHUP"):  # when the session stops this script, Naveta stops too
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: sys.exit(0))
+    names = json.loads((inbox / "xeito.json").read_text(encoding="utf-8"))["names"]
+    upload = receiver(inbox, names, address)
+    pulled, last, news = 0, None, {"problem": ""}
+    # The page can ask before the first sync ends.
+    status.write_text(json.dumps({"at": int(time.time() * 1000), "problem": "", "upload": upload}), encoding="utf-8")
+    try:
+        while not running(info["port"]):
+            if not alive():
+                sys.exit("Naveta did not start")
+            time.sleep(0.2)
+        print(address, flush=True)
+        while alive():
+            changed = bool(git(inbox, "status", "--porcelain").stdout)
+            if changed or time.time() - pulled > PULL_EVERY:
+                now = sync(inbox)
+                pulled = time.time()
+                news = news if now.get("later") else now
+                problem = news["problem"].strip()
+                if problem != last:
+                    print(problem or "in step with GitHub", flush=True)
+                    last = problem
+                status.write_text(json.dumps({**news, "at": int(pulled * 1000), "upload": upload}), encoding="utf-8")
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if server:
+            server.terminate()
+        status.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,24 @@
+# Starts the scheduled task of a project when one of its questions is answered, and tries again every 3 hours if nobody took it.
+name: xeito
+on:
+  push:
+    branches: [main]
+    paths: ["{{f_questions}}/**.md"]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */3 * * *"
+permissions:
+  contents: read
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 .github/xeito/fire.py
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          SECRETS: ${{ toJSON(secrets) }}
