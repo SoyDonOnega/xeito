@@ -509,7 +509,7 @@ class Attach(unittest.TestCase):
                 command = run.call_args.args[0]
                 if system == "darwin":
                     herald.assert_called_once_with("http://127.0.0.1:1")
-                    self.assertEqual(command[-5:], ["--env", "XEITO_TITLE=" + title, "--env", "XEITO_TEXT=" + text, "Xeito.app"])
+                    self.assertEqual(command[-7:], ["--env", "XEITO_TITLE=" + title, "--env", "XEITO_TEXT=" + text, "--env", "XEITO_BRIEF=", "Xeito.app"])
                 else:
                     self.assertEqual(command[-3:], ["--", title, text])
 

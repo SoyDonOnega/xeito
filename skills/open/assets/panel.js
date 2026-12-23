@@ -228,8 +228,10 @@ export function panel(n, host) {
       if (on) localStorage.removeItem(TOLD)
       else {
         if (typeof Notification !== 'undefined') await Notification.requestPermission().catch(() => {})
-        if (allowed()) new Notification(n.v_turn, { body: n.t_notices, tag: 'xeito' })
-        else if (!(await host.notify?.(n.v_turn, n.t_notices))) { blocked = true; return draw() }
+        if (allowed()) {
+          const hello = new Notification(n.v_turn, { body: n.t_notices, tag: 'xeito' })
+          setTimeout(() => hello.close(), 3000)
+        } else if (!(await host.notify?.(n.v_turn, n.t_notices, true))) { blocked = true; return draw() }
         localStorage.setItem(TOLD, '[]')
         const all = await host.questions().catch(() => [])
         notices(n, all, reach, true) // what is on screen now is not news

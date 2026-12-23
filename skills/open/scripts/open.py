@@ -84,13 +84,22 @@ def keep(inbox, names, question, name, data):
 
 # The texts of a notice come from the environment and never go inside the script: an agent wrote them.
 # Without them, somebody pressed a notice: open the inbox.
-HERALD = """on go()
+HERALD = """use framework "Foundation"
+use scripting additions
+on go()
 	set theText to do shell script "printf %s \\"$XEITO_TEXT\\""
 	if theText is "" then
 		open location "ADDRESS"
 	else
 		display notification theText with title (do shell script "printf %s \\"$XEITO_TITLE\\"")
 		delay 3
+		if (do shell script "printf %s \\"$XEITO_BRIEF\\"") is "1" then
+			set theCentre to current application's NSUserNotificationCenter's defaultUserNotificationCenter()
+			repeat with theNotice in (theCentre's deliveredNotifications() as list)
+				if (theNotice's informativeText() as text) is theText then theCentre's removeDeliveredNotification:theNotice
+			end repeat
+			delay 1
+		end if
 	end if
 end go
 on run
@@ -130,12 +139,12 @@ def herald(address):
     return app
 
 
-def notify(title, text, address):
-    """A notice from the system."""
+def notify(title, text, address, brief=False):
+    """A notice from the system. A brief one goes away in 3 seconds."""
     if sys.platform == "darwin":
-        command = ["open", "-n", "-g", "--env", "XEITO_TITLE=" + title, "--env", "XEITO_TEXT=" + (text or " "), str(herald(address))]
+        command = ["open", "-n", "-g", "--env", "XEITO_TITLE=" + title, "--env", "XEITO_TEXT=" + (text or " "), "--env", "XEITO_BRIEF=" + ("1" if brief else ""), str(herald(address))]
     else:
-        command = ["notify-send", "--app-name=Xeito", "--icon=" + str(HERE / "assets" / "xeito.svg"), "--", title, text]
+        command = ["notify-send", "--app-name=Xeito", *(["--expire-time=3000"] if brief else []), "--icon=" + str(HERE / "assets" / "xeito.svg"), "--", title, text]
     subprocess.run(command, capture_output=True, timeout=10, check=True)
 
 
@@ -171,7 +180,7 @@ def receiver(inbox, names, origin):
                 return self.reply(400)
             try:
                 if urllib.parse.urlsplit(self.path).path == "/notice":
-                    notify(query.get("title", "")[:200], query.get("text", "")[:500], origin)
+                    notify(query.get("title", "")[:200], query.get("text", "")[:500], origin, query.get("brief") == "1")
                     return self.reply(200)
                 self.reply(200, keep(inbox, names, query.get("question", ""), query.get("name", ""), data))
             except (ValueError, OSError, subprocess.SubprocessError):
