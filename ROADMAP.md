@@ -1,6 +1,6 @@
 # Roadmap and handoff
 
-Everything that somebody needs to go on with Xeito from zero: what it is, how it is built, what is proven, what is missing and what to do next. Checked against the code on 2026-12-23, at version 0.4.1.
+Everything that somebody needs to go on with Xeito from zero: what it is, how it is built, what is proven, what is missing and what to do next. Checked against the code on 2026-12-23, at version 0.4.2.
 
 ## Start here
 

@@ -457,10 +457,10 @@ export function panel(n, host) {
     const choose = () => {
       // The first option is the one that the project recommends. A question with an action has no options: it is that or nothing.
       const options = n.p_options && !q[n.p_action] ? [...new Set(listed(q[n.p_options]).map(o => String(o).trim()).filter(Boolean))] : []
-      const picks = options.length > 1 ? options.map((o, i) => button(o, i ? 'option' : 'main', () => send(n.s_answered, o))) : [button(n.s_agreed, 'main', () => send(n.s_agreed))]
+      // Between options nothing is agreed yet, so they all look the same. Only Agreed is the main one.
+      const picks = options.length > 1 ? options.map(o => button(o, 'option', () => send(n.s_answered, o))) : [button(n.s_agreed, 'main', () => send(n.s_agreed))]
       for (const b of picks) b.disabled = full === null
-      // The main one goes last, at the right edge.
-      actions.replaceChildren(button(n.b_answer, '', () => write().focus()), ...picks.reverse())
+      actions.replaceChildren(button(n.b_answer, '', () => write().focus()), ...picks)
     }
     box.append(problem, actions)
     if (drafts.has(q.path)) write()
