@@ -1,6 +1,6 @@
 # Roadmap
 
-What is left to do in Xeito, in order. Updated on 2026-12-23, at version 0.2.0. No dates: each item is done when its last line is true.
+What is left to do in Xeito, in order. Updated on 2026-12-23, at version 0.2.1. No dates: each item is done when its last line is true.
 
 ## The bet
 

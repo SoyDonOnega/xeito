@@ -4,6 +4,28 @@
 //   attach(path of the question, File) -> path of the saved copy
 const LIMIT = 25 * 1024 * 1024 // open.py has the same limit
 
+// A text with its web links, written alone or as [name](address). The site is always in view, because an agent chose the name.
+const LINK = /\[([^\]\n]+)\]\((?:<([^>\n]*)>|((?:\([^()\s]*\)|[^()\s])*))\)|https?:\/\/(?:\([^()\s]*\)|[^\s<>"'`()[\]«»“”])+/g
+function linked(tag, cls, text = '') {
+  const box = el(tag, cls)
+  let from = 0
+  for (const m of text.matchAll(LINK)) {
+    box.append(text.slice(from, m.index))
+    from = m.index + m[0].length
+    const address = m[1] ? (m[2] ?? m[3]) : m[0].replace(/[.,;:!?…]+$/, '')
+    let site = ''
+    if (/^https?:\/\//.test(address)) try { site = new URL(address).host } catch {}
+    if (!site) { box.append(m[1] ?? m[0]); continue } // a file of the inbox: only its name
+    const link = el('a', '', m[1] ?? address)
+    link.href = address
+    link.target = '_blank'
+    link.rel = 'noreferrer'
+    box.append(link, m[1] ? ` (${site})` : m[0].slice(address.length))
+  }
+  box.append(text.slice(from))
+  return box
+}
+
 const el = (tag, cls, text) => {
   const e = document.createElement(tag)
   if (cls) e.className = cls
@@ -104,7 +126,7 @@ export function panel(n, host) {
   .xeito[hidden] { display: none; }
   .xeito-in { max-width: 760px; margin: 0 auto; padding: 88px 32px 96px; }
   .xeito h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 24px; text-wrap: balance; }
-  .xeito article a { color: inherit; text-underline-offset: 3px; }
+  .xeito a { color: inherit; text-underline-offset: 3px; }
   .xeito article { position: relative; border-top: 1px solid var(--line); padding: 20px 0 24px; }
   .xeito h3 { font-size: 19px; line-height: 1.35; margin: 6px 0 8px; font-weight: 600; text-wrap: pretty; }
   .xeito p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -191,8 +213,8 @@ export function panel(n, host) {
     if (q[n.p_risk] === n.r_sensitive) meta.append(el('span', 'xeito-orange', n.r_sensitive))
     if (wakes(q)) meta.append(el('span', '', n.t_back))
     const rec = el('p')
-    rec.append(el('span', 'xeito-sub', n.t_suggests + ': '), q[n.p_rec] ?? '')
-    box.append(meta, el('h3', '', q[n.p_question]), rec)
+    rec.append(el('span', 'xeito-sub', n.t_suggests + ': '), linked('span', '', q[n.p_rec]))
+    box.append(meta, linked('h3', '', q[n.p_question]), rec)
     // What this computer will do by itself: read from the action, not from the words of the agent.
     if (n.p_action && q[n.p_action]) {
       const [, address, commit] = q[n.p_action].match(/^merge (https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+) ([0-9a-f]{40})$/) ?? []
@@ -352,7 +374,7 @@ export function panel(n, host) {
     // The whole text is on screen before the person can approve it.
     host.read(q.path).then(note => {
       full = bodyOf(note.text)
-      body.textContent = full
+      body.replaceChildren(linked('span', '', full))
       body.hidden = !full
       const main = actions.querySelector('.main')
       if (main) main.disabled = drafts.has(q.path) && !drafts.get(q.path).text.trim()
@@ -364,12 +386,12 @@ export function panel(n, host) {
     const box = el('div', 'xeito-row')
     const meta = el('div', 'xeito-meta')
     meta.append(el('b', '', project(q)), el('span', done ? 'xeito-green' : 'xeito-blue', q[n.p_status]))
-    box.append(meta, el('p', '', q[n.p_question]))
+    box.append(meta, linked('p', '', q[n.p_question]))
     if (!done && stuck(n, q)) box.append(el('p', 'xeito-red', n.t_stuck))
-    if (q[n.p_answer]) box.append(el('p', 'xeito-sub', q[n.p_answer]))
+    if (q[n.p_answer]) box.append(linked('p', 'xeito-sub', q[n.p_answer]))
     const files = listed(q[n.p_files])
     if (files.length) box.append(el('p', 'xeito-sub', `${n.p_files}: ${files.map(f => f.replace(/^\[\[|\]\]$/g, '').split('/').pop()).join(', ')}`))
-    if (q[n.p_result]) box.append(el('p', 'xeito-sub', q[n.p_result].replace(/\[([^\]]+)\]\((?:<[^>]*>|[^)]*)\)/g, '$1')))
+    if (q[n.p_result]) box.append(linked('p', 'xeito-sub', q[n.p_result]))
     const actions = el('div', 'xeito-do')
     actions.append(button(n.t_open, 'link', () => host.open(q.path)))
     box.append(actions)
