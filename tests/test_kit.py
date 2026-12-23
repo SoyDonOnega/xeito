@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 
@@ -499,6 +500,14 @@ class Attach(unittest.TestCase):
         self.assertEqual(send("http://127.0.0.1:1", "wrong"), 403)
         self.assertEqual(send("http://127.0.0.1:1", door["token"]), 200)
         self.assertEqual((self.inbox / "Attachments/One/b.txt").read_bytes(), b"hi")
+
+    def test_a_notice_never_runs_its_text(self):
+        with unittest.mock.patch.object(opener.subprocess, "run") as run:
+            opener.notify('-e "x"', '" & do shell script "touch x')
+        command, given = run.call_args.args[0], run.call_args.kwargs["input"] or ""
+        self.assertEqual(command[-2:], ['-e "x"', '" & do shell script "touch x'])
+        self.assertIn(command[-3], ("-", "--"))
+        self.assertNotIn("touch", given)
 
 
 @unittest.skipUnless(shutil.which("node") and hasattr(signal, "SIGKILL"), "needs node and signals")

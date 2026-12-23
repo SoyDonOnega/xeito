@@ -4,6 +4,12 @@ import { panel, read } from '/custom/xeito-panel.js'
 
 const { vault, names: n } = await (await fetch('/custom/xeito.json', { cache: 'no-store' })).json()
 
+// To open.py, which has its own port.
+async function send(what, params, body) {
+  const { upload } = await (await fetch('/custom/xeito-status.json', { cache: 'no-store' })).json()
+  return fetch(`http://127.0.0.1:${upload.port}/${what}?${new URLSearchParams(params)}`, { method: 'POST', headers: { 'x-xeito': upload.token }, body })
+}
+
 const { page, tab, style, draw, show } = panel(n, {
   async questions() {
     const files = await (await fetch('/api/fronts?vault=' + encodeURIComponent(vault))).json()
@@ -17,9 +23,10 @@ const { page, tab, style, draw, show } = panel(n, {
   async write(path, text, { mtimeMs }) {
     return (await fetch('/api/note', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, text, mtimeMs }) })).ok
   },
+  // The browser may not allow notices, and some have no setting for it: then open.py gives them.
+  notify: (title, text) => send('notice', { title, text }, '').then(r => r.ok, () => false),
   async attach(path, file) {
-    const { upload } = await (await fetch('/custom/xeito-status.json', { cache: 'no-store' })).json()
-    const saved = await fetch(`http://127.0.0.1:${upload.port}/?${new URLSearchParams({ question: path.slice(vault.length + 1), name: file.name })}`, { method: 'POST', headers: { 'x-xeito': upload.token }, body: file })
+    const saved = await send('', { question: path.slice(vault.length + 1), name: file.name }, file)
     if (!saved.ok) throw new Error(n.t_unsaved)
     return saved.text()
   },

@@ -78,7 +78,8 @@ const projectOf = (n, q) => (q[n.p_project] ?? '').replace(/^\[\[|\]\]$/g, '').s
 // Off until the person turns it on, in each app. The list holds what was already said.
 const TOLD = 'xeito-told'
 const told = () => { try { return JSON.parse(localStorage.getItem(TOLD)) } catch { return null } }
-export function notices(n, all, open, quiet) {
+const allowed = () => typeof Notification !== 'undefined' && Notification.permission === 'granted'
+export function notices(n, all, open, quiet, notify) {
   const before = told()
   if (!before) return
   const now = all.flatMap(q => (waits(n, q) && q[n.p_blocks] === 'true' ? [[`${q.path} ${q[n.p_until] ?? ''}`, q, n.u_blocks.replace(/^\d · /, '')]] : stuck(n, q) ? [[q.path + ' stuck', q, n.t_stuck]] : []))
@@ -87,7 +88,9 @@ export function notices(n, all, open, quiet) {
   if (quiet) return
   for (const [key, q, why] of now) {
     if (before.includes(key)) continue
-    const notice = new Notification(`${projectOf(n, q)} · ${why}`, { body: (q[n.p_question] ?? '').replace(LINK, (all, name) => name ?? all), tag: key })
+    const title = `${projectOf(n, q)} · ${why}`, body = (q[n.p_question] ?? '').replace(LINK, (all, name) => name ?? all)
+    if (!allowed()) { notify?.(title, body); continue }
+    const notice = new Notification(title, { body, tag: key })
     notice.onclick = () => { window.focus(); open(q.path); notice.close() }
   }
 }
@@ -216,18 +219,20 @@ export function panel(n, host) {
 
   // The switch of the notices. Turning it on sends one, so that the person sees whether they arrive.
   function bell() {
-    if (!n.b_notices || typeof Notification === 'undefined') return ''
+    if (!n.b_notices) return ''
     const on = !!told()
     const b = button(on ? n.b_noticed : n.b_notices, 'link', async () => {
       shown = ''
       blocked = false
       if (on) localStorage.removeItem(TOLD)
-      else if ((await Notification.requestPermission()) === 'granted') {
+      else {
+        if (typeof Notification !== 'undefined') await Notification.requestPermission().catch(() => {})
+        if (allowed()) new Notification(n.v_turn, { body: n.t_notices, tag: 'xeito' })
+        else if (!(await host.notify?.(n.v_turn, n.t_notices))) { blocked = true; return draw() }
         localStorage.setItem(TOLD, '[]')
         const all = await host.questions().catch(() => [])
         notices(n, all, reach, true) // what is on screen now is not news
-        new Notification(n.v_turn, { body: n.t_notices, tag: 'xeito' })
-      } else blocked = true
+      }
       draw()
     })
     b.setAttribute('aria-pressed', on)
@@ -534,7 +539,7 @@ export function panel(n, host) {
       host.status().catch(() => null),
     ])
     if (!all || busy || mine !== asked) return // a newer reading is on its way
-    notices(n, all, host.reach ?? reach, !page.hidden && document.hasFocus())
+    notices(n, all, host.reach ?? reach, !page.hidden && document.hasFocus(), host.notify)
     const snoozed = all.filter(q => q[n.p_status] === n.s_pending && !waits(n, q)).sort((a, b) => wakes(a) - wakes(b))
     const turn = all.filter(q => waits(n, q)).sort((a, b) => urgency(a)[0] - urgency(b)[0] || (a[n.p_due] || '9').localeCompare(b[n.p_due] || '9') || a.path.localeCompare(b.path))
     const done = all.filter(q => q[n.p_status] === n.s_applied).sort((a, b) => b.mtime - a.mtime)

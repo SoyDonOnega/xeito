@@ -80,8 +80,19 @@ def keep(inbox, names, question, name, data):
     return path.relative_to(inbox).as_posix()
 
 
+def notify(title, text):
+    """A notice from the system. The texts go apart from the script: an agent wrote them."""
+    if sys.platform == "darwin":
+        script = "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run"
+        command, given = ["osascript", "-", title, text], script
+    else:
+        command, given = ["notify-send", "--app-name=Xeito", "--", title, text], None
+    subprocess.run(command, input=given, text=True, encoding="utf-8", capture_output=True, timeout=10, check=True)
+
+
 def receiver(inbox, names, origin):
-    """Naveta only takes images, so attached files come here. Only the page that has the token can send."""
+    """Naveta only takes images, so attached files come here. So do the notices, if the browser does not give them.
+    Only the page that has the token can send."""
     token = secrets.token_urlsafe(24)
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -110,8 +121,11 @@ def receiver(inbox, names, origin):
             if len(data) != int(size):
                 return self.reply(400)
             try:
+                if urllib.parse.urlsplit(self.path).path == "/notice":
+                    notify(query.get("title", "")[:200], query.get("text", "")[:500])
+                    return self.reply(200)
                 self.reply(200, keep(inbox, names, query.get("question", ""), query.get("name", ""), data))
-            except (ValueError, OSError):
+            except (ValueError, OSError, subprocess.SubprocessError):
                 self.reply(400)
 
         def log_message(self, *args):
