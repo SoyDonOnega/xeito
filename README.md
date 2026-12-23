@@ -14,7 +14,7 @@ It is for people who run several Claude Code cloud projects at once, also across
 
 ## What you get
 
-- **An inbox** in four sections that fold: To Do (what waits for you, by urgency), Doing (your answer is on its way), Waiting (snoozed) and Done.
+- **An inbox** in sections that fold: To Do (what waits for you, by urgency), Doing (your answer is on its way), Waiting (snoozed), Done and Projects (how each one is). A question with a mistake shows first, in Broken, until its project corrects it.
 - **A card per project** with its plan, how it is going and its next step.
 - **A guide** that every agent reads: how to ask, how to receive an answer and what needs your yes.
 - **A log of decisions.**
@@ -107,14 +107,17 @@ Every visible name is in `skills/setup/assets/names.json`. The texts are in `ski
 
 ## What comes next
 
-See [ROADMAP.md](ROADMAP.md).
+See [ROADMAP.md](ROADMAP.md). It also has what somebody needs to go on with the work: how it is built, what was tested and how to release.
 
 ## Develop
 
 ```
 python3 -m unittest discover tests
 claude plugin validate .
+node tests/page.mjs <folder of Naveta>
 ```
+
+The last one opens the page in a real browser, with a copy of Naveta and an inbox that it throws away. It needs `npm install` in Naveta.
 
 ## License
 

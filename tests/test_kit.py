@@ -477,6 +477,45 @@ class Sync(unittest.TestCase):
             files.obsidian(self.mine)
 
 
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Page(unittest.TestCase):
+    """How panel.js reads the notes, with no browser. tests/page.mjs opens it in one."""
+
+    def test_how_each_project_is(self):
+        assets = REPO / "skills/open/assets"
+        script = "\n".join((assets / name).read_text(encoding="utf-8") for name in ("notes.js", "panel.js")) + """
+const n = %s, hour = 36e5, start = Date.now()
+let clock = start
+Date.now = () => clock
+const at = hours => new Date(start - hours * hour).toISOString()
+const card = (name, seen, more = {}) => ({ path: 'Projects/' + name + '.md', [n.c_seen]: seen, ...more })
+const ask = (project, status, more = {}) => ({ path: 'Questions/' + project + status + '.md', mtime: start, [n.p_project]: project, [n.p_question]: 'Q', [n.p_rec]: 'R', [n.p_status]: status, ...more })
+const notes = {
+  cards: [card('Silent', at(31)), card('Quiet', at(29)), card('Works', at(1), { [n.c_doing]: 'x' }), card('Old work', at(4), { [n.c_doing]: 'x' }), card('Asks', at(1)), card('Stuck', at(1)), card('Snoozed', at(1)), card('New', ''), card('Closed', at(99), { [n.c_stage]: n.c_closed })],
+  all: [ask('Asks', n.s_pending), ask('Stuck', n.s_agreed, { mtime: start - hour }), ask('Snoozed', n.s_pending, { [n.p_until]: new Date(start + hour).toISOString() }), ask('Asks', ''), ask('Nobody', n.s_pending), ask('Gone', n.s_applied)],
+}
+const look = sync => { const p = pulse(n, notes, sync && { problem: '', at: clock, ...sync }); return { how: Object.fromEntries(p.projects.map(x => [x.name, x.how])), bad: p.bad.map(q => q.path), count: p.count } }
+const first = look({})
+clock += 130000
+const offline = look({ problem: 'no connection' })
+look({})
+clock += 130000
+console.log(JSON.stringify([first, offline, look({})]))
+""" % json.dumps(NAMES["en"])
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "page.mjs"
+            path.write_text(script, encoding="utf-8")
+            done = subprocess.run(["node", str(path)], capture_output=True, text=True)
+        self.assertEqual(done.stderr, "")
+        first, offline, later = json.loads(done.stdout)
+        # Two minutes of news from GitHub before a project is called silent, and never without a connection.
+        self.assertEqual((first["how"]["Silent"], first["count"]), ("idle", 4))
+        self.assertEqual(offline["how"]["Silent"], "idle")
+        self.assertEqual(later["how"], {"Silent": "silent", "Stuck": "stuck", "Asks": "turn", "Works": "way", "Old work": "idle", "Quiet": "idle", "Snoozed": "idle", "New": "new"})
+        self.assertEqual(later["bad"], ["Questions/Asks.md", "Questions/NobodyPending.md"])
+        self.assertEqual(later["count"], 5)
+
+
 class Attach(unittest.TestCase):
     NAMES = {"f_questions": "Questions", "f_files": "Attachments"}
 

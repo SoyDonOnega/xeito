@@ -14,7 +14,7 @@ Es para quien lleva varios proyectos de Claude Code en la nube a la vez, tambié
 
 ## Qué tienes
 
-- **Una bandeja** en cuatro secciones que se pliegan: To Do (lo que te toca, por urgencia), Doing (tu respuesta va de camino), Waiting (pospuestas) y Done (hechas).
+- **Una bandeja** en secciones que se pliegan: To Do (lo que te toca, por urgencia), Doing (tu respuesta va de camino), Waiting (pospuestas), Done (hechas) y Projects (cómo está cada uno). Una pregunta mal hecha sale la primera, en Broken, hasta que su proyecto la corrige.
 - **Una ficha por proyecto** con su plan, cómo va y cuál es el siguiente paso.
 - **Una guía** que lee cada agente: cómo preguntar, cómo recibir una respuesta y qué necesita tu sí.
 - **Un registro de decisiones.**
@@ -107,14 +107,17 @@ Todos los nombres visibles están en `skills/setup/assets/names.json`. Los texto
 
 ## Qué viene después
 
-Está en [ROADMAP.md](ROADMAP.md), en inglés.
+Está en [ROADMAP.md](ROADMAP.md), en inglés. También tiene lo que hace falta para seguir con el trabajo: cómo está hecho, qué se ha probado y cómo se publica.
 
 ## Desarrollar
 
 ```
 python3 -m unittest discover tests
 claude plugin validate .
+node tests/page.mjs <carpeta de Naveta>
 ```
+
+La última abre la página en un navegador de verdad, con una copia de Naveta y una bandeja que luego borra. Necesita `npm install` en Naveta.
 
 ## Licencia
 

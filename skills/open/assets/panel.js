@@ -1,7 +1,8 @@
 // The page of the inbox and its octopus, shared by Naveta and Obsidian. The host gives the files:
-//   questions() -> [{ path, mtime, ...properties }]   read(path) -> { text, ... }
+//   notes() -> { all: questions, cards: projects }, each [{ path, mtime, ...properties }]   read(path) -> { text, ... }
 //   write(path, text, what read gave) -> saved?       open(path)   status() -> { at, problem, refused, aside }
 //   attach(path of the question, File) -> path of the saved copy
+// Only if the host has them: reach(path) shows a question, notify(title, text, brief) -> shown? and settings() for the notices of the system.
 const LIMIT = 25 * 1024 * 1024 // open.py has the same limit
 
 // A text with its web links, written alone or as [name](address). The site is always in view, because an agent chose the name.
@@ -651,7 +652,7 @@ export function panel(n, host) {
       inside.append(note)
     }
     const head = el('div', 'xeito-head')
-    head.append(el('h1', '', turn.length ? n.v_turn : n.t_empty), bell())
+    head.append(el('h1', '', waiting ? n.v_turn : n.t_empty), bell())
     inside.append(head)
     if (unseen && n.t_unseen && sync?.upload?.settings) {
       const note = el('div', 'xeito-undo')
