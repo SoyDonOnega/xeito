@@ -3,7 +3,6 @@
 //   write(path, text, what read gave) -> saved?       open(path)   status() -> { at, problem, refused, aside }
 //   attach(path of the question, File) -> path of the saved copy
 const LIMIT = 25 * 1024 * 1024 // open.py has the same limit
-const FRONT = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag)
@@ -43,49 +42,7 @@ export function octopus(name, act) {
   return box
 }
 
-const bare = s => s.trim().replace(/^(['"])(.*)\1$/, '$2')
-const listed = v => (Array.isArray(v) ? v : v ? [v] : [])
-
-// The properties of a question: one line each, or an indented block as Obsidian writes long texts.
-export function read(front) {
-  const lines = (front.match(FRONT)?.[1] ?? '').split(/\r?\n/)
-  const out = {}
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^([^\s:#][^:]*):\s*(.*)$/)
-    if (!m) continue
-    let v = m[2].trim()
-    if (/^[|>][+-]?$/.test(v)) {
-      const block = []
-      while (/^(\s+|$)/.test(lines[i + 1] ?? 'x')) block.push(lines[++i].trim())
-      v = block.join('\n').trim()
-    } else if (v.startsWith('"')) { try { v = JSON.parse(v) } catch { v = v.slice(1, -1) } }
-    else if (v.startsWith("'")) v = v.slice(1, -1).replaceAll("''", "'")
-    else if (/^\[(?!\[)/.test(v)) { try { v = JSON.parse(v) } catch { v = v.slice(1, -1).split(',').map(bare).filter(Boolean) } }
-    else if (!v && /^\s*- /.test(lines[i + 1] ?? '')) {
-      v = []
-      while (/^\s*- /.test(lines[i + 1] ?? '')) v.push(bare(lines[++i].replace(/^\s*- /, '')))
-    }
-    out[m[1].trim().replace(/^["']|["']$/g, '')] = v
-  }
-  return out
-}
-
-// Sets one property and leaves every other byte of the note as it was.
-function set(text, key, value) {
-  const front = text.match(FRONT)
-  if (!front) throw new Error('no properties')
-  const lines = front[1].split('\n')
-  const at = lines.findIndex(l => l.startsWith(key + ':') || l.startsWith(`"${key}":`))
-  const line = `${key}: ${JSON.stringify(value)}`
-  if (at < 0) lines.push(line)
-  else {
-    let end = at + 1
-    while (end < lines.length && /^(\s+\S|- )/.test(lines[end])) end++
-    lines.splice(at, end - at, line)
-  }
-  return text.replace(front[1], () => lines.join('\n'))
-}
-
+export { read }
 
 // When a snoozed question comes back, or 0. The setup of an older inbox has no snooze.
 const wakesAt = (n, q) => (n.p_until && +new Date(q[n.p_until] || NaN)) || 0
@@ -105,7 +62,7 @@ export function panel(n, host) {
   const project = q => (q[n.p_project] ?? '').replace(/^\[\[|\]\]$/g, '').split('|')[0].split('/').pop()
 
   // What the person saw is what they approve: any change since then stops the answer.
-  const seen = q => JSON.stringify([n.p_question, n.p_project, n.p_rec, n.p_risk].map(k => q[k] ?? ''))
+  const seen = q => JSON.stringify([n.p_question, n.p_project, n.p_rec, n.p_risk, n.p_action].map(k => q[k] ?? ''))
   // Snooze works as in T3 Code: the question leaves the list and the count until its time, and the project goes on with the rest.
   const wakes = q => wakesAt(n, q)
   const pad = x => String(x).padStart(2, '0')
@@ -147,6 +104,7 @@ export function panel(n, host) {
   .xeito[hidden] { display: none; }
   .xeito-in { max-width: 760px; margin: 0 auto; padding: 88px 32px 96px; }
   .xeito h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 24px; text-wrap: balance; }
+  .xeito article a { color: inherit; text-underline-offset: 3px; }
   .xeito article { position: relative; border-top: 1px solid var(--line); padding: 20px 0 24px; }
   .xeito h3 { font-size: 19px; line-height: 1.35; margin: 6px 0 8px; font-weight: 600; text-wrap: pretty; }
   .xeito p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -235,6 +193,19 @@ export function panel(n, host) {
     const rec = el('p')
     rec.append(el('span', 'xeito-sub', n.t_suggests + ': '), q[n.p_rec] ?? '')
     box.append(meta, el('h3', '', q[n.p_question]), rec)
+    // What this computer will do by itself: read from the action, not from the words of the agent.
+    if (n.p_action && q[n.p_action]) {
+      const [, address, commit] = q[n.p_action].match(/^merge (https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+) ([0-9a-f]{40})$/) ?? []
+      const does = el('p', address ? '' : 'xeito-red', address ? '' : n.t_badact[0].toUpperCase() + n.t_badact.slice(1))
+      if (address) {
+        const link = el('a', '', address.slice(19).replace('/pull/', '#'))
+        link.href = address
+        link.target = '_blank'
+        link.rel = 'noreferrer'
+        does.append(el('span', 'xeito-sub', n.t_act + ' '), link, el('span', 'xeito-sub', ` · ${commit.slice(0, 7)}`))
+      }
+      box.append(does)
+    }
     const body = el('p', 'xeito-body')
     body.hidden = true
     box.append(body)

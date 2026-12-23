@@ -51,14 +51,16 @@ Four colours, always next to a word: red (blocks, overdue or stuck), orange (due
 3. A GitHub Action starts a scheduled task in that Claude project.
 4. The task picks it up, applies the answer, writes the result with a link and sets it to "Applied".
 5. The same run carries on with the plan until it needs you again, and asks in the inbox. You answer, it moves, it asks.
-6. If something stops elsewhere, such as a permission card or a person who has not replied, that also becomes a question.
-7. If nobody picks up an answer, the Action tries again every 3 hours, and once a day the task looks by itself.
+6. To merge a pull request you only press **Agreed**: your computer merges that exact commit with your GitHub account.
+7. If something stops elsewhere, such as a permission card or a person who has not replied, that also becomes a question.
+8. If nobody picks up an answer, the Action tries again every 3 hours, and once a day the task looks by itself.
 
 ## Requirements
 
 - Claude Code with access to cloud projects and scheduled tasks.
 - A private GitHub repository, and git with access to it on your computer.
 - Python 3.9 or later on your computer. For Naveta, also Node 20 or later and [Naveta](https://github.com/SoyDonOnega/naveta) itself.
+- To merge from the inbox, GitHub's [`gh`](https://cli.github.com) with a session on your computer.
 - A Mac or Linux. It has been tested on a Mac only.
 
 ## Install
@@ -73,7 +75,7 @@ Then, in Claude Code:
 /xeito:setup
 ```
 
-Claude asks which screens you want, the language and your projects, and creates everything in your private repository. It then guides you through the connection of each project: a message that you paste in the project so that Claude creates its scheduled task, and the token of that task, which you save as a GitHub secret. At the end it tests that an answer arrives. Start with one project.
+Claude asks which screens you want, the language and your projects, and creates everything in your private repository. It then guides you through the connection of each project: a permission and a message that you paste in the project, so that Claude creates its scheduled task, and the token of that task, which you save as a GitHub secret. At the end it tests that an answer arrives. Start with one project.
 
 | Command | What it does |
 |---|---|
@@ -87,7 +89,7 @@ Claude asks which screens you want, the language and your projects, and creates 
 ## Limits
 
 - Each answer starts a cloud run and uses your Claude plan. The scheduled runs do too, even when there is nothing to do. Carrying on with the plan uses the most: a run with code can take hours.
-- Claude's auto mode can still block an action that you approved in the inbox. Then a question takes you to the card, and you accept it in that conversation or do that step yourself.
+- Claude decides its own permissions, and a permission card can only be answered in its conversation. Xeito avoids most of them: you paste a permission once in each project, merging is done by your own computer and the agent stops at the first block. If a card appears anyway, a question takes you to it.
 - The API trigger is experimental: Anthropic can change it. It has hourly limits per task and per account. See the [scheduled tasks docs](https://code.claude.com/docs/en/routines.md).
 - The token and its secret are set up by hand, once per project. Count about five minutes each.
 - An answer takes about a minute to be applied. Delivery is not guaranteed. If a run stops halfway, the next one takes it again after 4 hours. A red notice shows answers that nobody picked up in 30 minutes and work that has not moved for 4 hours.

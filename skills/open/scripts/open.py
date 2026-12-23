@@ -52,7 +52,8 @@ def install(inbox, naveta):
     custom = naveta / "custom"
     custom.mkdir(exist_ok=True)
     shutil.copyfile(HERE / "assets" / "xeito.js", custom / "xeito.js")
-    shutil.copyfile(HERE / "assets" / "panel.js", custom / "xeito-panel.js")
+    parts = [(HERE / "assets" / name).read_text(encoding="utf-8") for name in ("notes.js", "panel.js")]
+    (custom / "xeito-panel.js").write_text("\n".join(parts), encoding="utf-8")
     (custom / "xeito.json").write_text(json.dumps({"vault": inbox.name, "names": config["names"]}, ensure_ascii=False), encoding="utf-8")
     script = custom / "custom.js"
     text = script.read_text(encoding="utf-8") if script.exists() else ""

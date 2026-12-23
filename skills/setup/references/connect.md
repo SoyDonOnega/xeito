@@ -5,7 +5,7 @@ About five minutes per project. The person does it in the browser. Names of butt
 ## A. In Claude, in the account that owns the project
 
 1. Create the project at claude.ai/code, or open it. Add the inbox repository in **Project settings > Environment**, next to the repositories it already has. The Claude GitHub App needs access to it.
-2. Run `scripts/files.py texts <folder> <project> --timezone <zone>` and give the person both texts, each in its own code block. They paste the project instructions, and then the message in the conversation. Claude creates the scheduled task inside the project, with one run a day. That run is the safety net if a call is lost, and it picks up work that stopped halfway.
+2. Run `scripts/files.py texts <folder> <project> --timezone <zone>` and give the person the three texts, each in its own code block. They paste the project instructions. Then, in the conversation, the permission and the message that creates the task, as two messages. The permission has to be written by them in the chat: Claude does not take an answer in a file, or the text of a task, as their word, and it would stop with a permission card. Read it to them in plain words first: it lets their answers in the inbox approve merging pull requests. Claude creates the scheduled task inside the project, with one run a day. That run is the safety net if a call is lost, and it picks up work that stopped halfway.
 3. Open the task on the web (the project's **Scheduled tasks** view, or claude.ai/code/routines) and edit it:
    - **Trigger:** add **API**. Copy the **Fire URL**: it is not a secret, so the person can give it to you. Generate the token and leave it on screen: it is shown once and never goes in a chat.
    - **Connectors:** remove the ones the task does not need.
@@ -14,6 +14,10 @@ About five minutes per project. The person does it in the browser. Names of butt
    - **Environment:** the task has its own, apart from the project's. Change it only if the answers need a domain or a variable that the default one does not have.
 
 From now on, correct this task by editing it. If it is deleted and created again, its URL and token are lost and part B must be repeated.
+
+## Merging from the inbox
+
+To merge a pull request, the question carries its address and its commit. When the person agrees, their computer merges it with `gh`, so check that `gh auth status` shows a session with access to the project's repository. It only happens where Naveta or the Obsidian plugin is open. Without `gh`, the project merges it with the permission above.
 
 ## B. In the inbox repository on GitHub
 

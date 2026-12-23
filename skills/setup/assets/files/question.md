@@ -9,6 +9,7 @@
 {{p_until}}:
 {{p_blocks}}: false
 {{p_risk}}: "{{r_normal}}"
+{{p_action}}: ""
 {{p_taken}}: ""
 {{p_result}}: ""
 ---

@@ -123,7 +123,7 @@ def texts(folder, project, timezone):
     config = read(folder)
     if project not in config["projects"]:
         sys.exit("unknown project: run add first")
-    for name in ("project-instructions.md", "create-task.md"):
+    for name in ("project-instructions.md", "permission.md", "create-task.md"):
         print(f"===== {name}\n" + fill(ASSETS / config["lang"] / name, config["lang"], timezone=timezone, **places(config, project)))
 
 
@@ -134,8 +134,9 @@ def obsidian(folder):
         sys.exit(f"the repository has {tracked}, which Obsidian would run: see who added it and take it out first")
     source = ROOT.parent / "open" / "assets"
     plugin = folder / ".obsidian/plugins/xeito"
-    shared = re.sub(r"^export ", "", (source / "panel.js").read_text(encoding="utf-8"), flags=re.M)
-    put(plugin / "main.js", "\n".join([shared, *((source / name).read_text(encoding="utf-8") for name in ("sync.js", "obsidian.js"))]), True)
+    # One file: without the lines that join the parts when they are apart.
+    parts = [(source / name).read_text(encoding="utf-8") for name in ("notes.js", "panel.js", "sync.js", "obsidian.js")]
+    put(plugin / "main.js", re.sub(r"^export (\{.*\n)?|^const .* = require\('\./.*\n", "", "\n".join(parts), flags=re.M), True)
     version = json.loads((ROOT.parent.parent / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
     manifest = {"id": "xeito", "name": "Xeito", "version": version, "minAppVersion": "1.7.2", "description": "Answer the questions of your Claude Code projects.", "author": "SoyDonOnega", "isDesktopOnly": True}
     put(plugin / "manifest.json", json.dumps(manifest, indent=2) + "\n", True)

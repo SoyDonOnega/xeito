@@ -1,6 +1,6 @@
 # Roadmap
 
-What is left to do in Xeito, in order. Updated on 2026-12-22, at version 0.1.0, the first public one. No dates: each item is done when its last line is true.
+What is left to do in Xeito, in order. Updated on 2026-12-23, at version 0.2.0. No dates: each item is done when its last line is true.
 
 ## The bet
 
@@ -8,7 +8,7 @@ Xeito is the proof that every project is alive, not a prettier list of questions
 
 ## Today
 
-You can answer, approve, attach files and snooze, with the same page in Naveta and in Obsidian. An answer starts its project in about a minute, while one of the two is open. If nobody picks it up, the call is tried again and the octopus counts it. The sync refuses files that run code or give orders, and a clash delays only its own question. A run checks that the text has not changed since your answer, and writes what it is about to do before anything that cannot be undone. It has been tested with a trial project, not with a real one.
+You can answer, approve, attach files and snooze, with the same page in Naveta and in Obsidian. An answer starts its project in about a minute, while one of the two is open. If nobody picks it up, the call is tried again and the octopus counts it. The sync refuses files that run code or give orders, and a clash delays only its own question. Merging a pull request is done by your computer when you agree, so it needs no permission card. A run checks that the text has not changed since your answer, and writes what it is about to do before anything that cannot be undone. It has been tested with a trial project, not with a real one.
 
 ## Now
 

@@ -19,6 +19,8 @@ Run `files.py texts` and give the message to the person to paste in each project
 
 If they agreed not to carry on with the plan, take that part out of the text again.
 
+If the project does not have the permission text yet, or an older message in its chat says not to merge, give them that text too, to paste in the conversation.
+
 ## 4. Check it
 
 "I pasted it" is not proof, and the text cannot be read from another account. Create one test question per project:

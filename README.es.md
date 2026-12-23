@@ -51,14 +51,16 @@ Cuatro colores, siempre con texto: rojo (bloquea, vencida o atascada), naranja (
 3. Una acción de GitHub arranca una tarea programada en ese proyecto de Claude.
 4. La tarea la recoge, aplica la respuesta, escribe el resultado con un enlace y la pasa a «Aplicada».
 5. La misma ejecución sigue con el plan hasta que vuelve a necesitarte, y te pregunta en la bandeja. Contestas, avanza y pregunta.
-6. Si algo se para en otro sitio, como una tarjeta de permiso o una persona que no responde, también te llega como pregunta.
-7. Si nadie recoge una respuesta, la Action lo intenta otra vez cada 3 horas, y una vez al día la tarea mira por su cuenta.
+6. Para fusionar una PR solo pulsas **De acuerdo**: tu equipo fusiona ese commit exacto con tu cuenta de GitHub.
+7. Si algo se para en otro sitio, como una tarjeta de permiso o una persona que no responde, también te llega como pregunta.
+8. Si nadie recoge una respuesta, la Action lo intenta otra vez cada 3 horas, y una vez al día la tarea mira por su cuenta.
 
 ## Requisitos
 
 - Claude Code con acceso a proyectos en la nube y tareas programadas.
 - Un repositorio privado de GitHub, y git con acceso a él en tu equipo.
 - Python 3.9 o posterior en tu equipo. Para Naveta, también Node 20 o posterior y la propia [Naveta](https://github.com/SoyDonOnega/naveta).
+- Para fusionar desde la bandeja, [`gh`](https://cli.github.com) de GitHub con la sesión iniciada en tu equipo.
 - Un Mac o Linux. Solo está probado en un Mac.
 
 ## Instalar
@@ -73,7 +75,7 @@ Después, en Claude Code:
 /xeito:setup
 ```
 
-Claude te pregunta qué pantallas quieres, el idioma y tus proyectos, y lo crea todo en tu repositorio privado. Luego te guía para conectar cada proyecto: un mensaje que pegas en el proyecto para que Claude cree su tarea programada, y la clave de esa tarea, que guardas como secreto en GitHub. Al final comprueba que una respuesta llega. Empieza con un solo proyecto.
+Claude te pregunta qué pantallas quieres, el idioma y tus proyectos, y lo crea todo en tu repositorio privado. Luego te guía para conectar cada proyecto: un permiso y un mensaje que pegas en el proyecto, para que Claude cree su tarea programada, y la clave de esa tarea, que guardas como secreto en GitHub. Al final comprueba que una respuesta llega. Empieza con un solo proyecto.
 
 | Comando | Qué hace |
 |---|---|
@@ -87,7 +89,7 @@ Claude te pregunta qué pantallas quieres, el idioma y tus proyectos, y lo crea 
 ## Límites
 
 - Cada respuesta arranca una ejecución en la nube y gasta de tu plan de Claude. Las programadas también, aunque no haya nada que hacer. Lo que más gasta es seguir con el plan: una ejecución con código puede durar horas.
-- El modo automático de Claude puede bloquear una acción que ya aprobaste en la bandeja. Entonces una pregunta te lleva a la tarjeta, y la aceptas en esa conversación o haces tú ese paso.
+- Claude decide sus propios permisos, y una tarjeta de permiso solo se puede contestar en su conversación. Xeito evita casi todas: pegas un permiso una vez en cada proyecto, las PR las fusiona tu propio equipo y el agente para al primer bloqueo. Si aun así aparece una tarjeta, una pregunta te lleva a ella.
 - La llamada a la tarea es experimental: Anthropic puede cambiarla. Tiene límites por hora, por tarea y por cuenta. Están en la [documentación de tareas programadas](https://code.claude.com/docs/en/routines.md).
 - La clave y su secreto se ponen a mano, una vez por proyecto. Calcula unos cinco minutos cada uno.
 - Una respuesta tarda alrededor de un minuto en aplicarse. La entrega no está garantizada. Si una ejecución se corta a medias, la siguiente la retoma pasadas 4 horas. Un aviso en rojo enseña las respuestas que nadie ha recogido en 30 minutos y el trabajo que lleva 4 horas sin moverse.

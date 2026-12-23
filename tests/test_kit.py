@@ -237,6 +237,100 @@ class Sync(unittest.TestCase):
     def server(self, name):
         return self.git(self.base / "remote.git", "show", f"main:Questions/{name}.md")
 
+    COMMIT = "a" * 40
+
+    def merging(self, prepare, pull=None, gh=True):
+        """Question A asks to merge. What the fake gh was asked to do, and what the server says after one pass."""
+        for name in ("A", "B"):
+            self.change(self.mine, name, 'Status: "Pending"', f'Status: "Pending"\nAction: "merge https://github.com/me/shop/pull/7 {self.COMMIT}"')
+        self.push(self.mine)
+        self.git(self.agent, "pull", "-q")
+        prepare()
+        seen = {"id": "PR", "state": "OPEN", "headRefOid": self.COMMIT, "mergeStateStatus": "CLEAN", "isMergeQueueEnabled": False, "mergeQueueEntry": None, **(pull or {})}
+        folder = self.base / "bin"
+        folder.mkdir()
+        for tool in ("git", "node"):
+            (folder / tool).symlink_to(shutil.which(tool))
+        (self.base / "answer.json").write_text(json.dumps({"data": {"repository": {"viewerDefaultMergeMethod": "SQUASH", "pullRequest": seen}}}), encoding="utf-8")
+        if gh:
+            (folder / "gh").write_text(f'#!/bin/sh\ncase "$*" in *mutation*) echo "$*" >> "{self.base}/done"; echo \'{{"data":{{}}}}\';; *) /bin/cat "{self.base}/answer.json";; esac\n', encoding="utf-8")
+            (folder / "gh").chmod(0o755)
+        else:
+            (folder / "gh").write_text("#!/bin/sh\nexit 4\n", encoding="utf-8")  # what gh gives without a session
+            (folder / "gh").chmod(0o755)
+        env = {**os.environ, "PATH": f"{folder}:/usr/bin:/bin"}
+        out = json.loads(subprocess.run(["node", str(REPO / "skills/open/assets/sync.js"), str(self.mine)], check=True, capture_output=True, text=True, env=env).stdout)
+        self.assertEqual(out["problem"], "")
+        done = self.base / "done"
+        return done.read_text(encoding="utf-8") if done.exists() else "", self.server("A")
+
+    def test_agreeing_merges_exactly_that_commit(self):
+        done, row = self.merging(lambda: self.agree("A"))
+        self.assertEqual(done.count("mutation"), 1)
+        for part in ("mergePullRequest", "commit=" + self.COMMIT, "method=SQUASH"):
+            self.assertIn(part, done)
+        self.assertIn("Merged from your computer: [me/shop#7]", row)
+        self.assertIn('Status: "Agreed"', row)
+
+    def test_a_merge_queue_is_used_if_there_is_one(self):
+        done, row = self.merging(lambda: self.agree("A"), {"isMergeQueueEnabled": True})
+        self.assertIn("enqueuePullRequest", done)
+        self.assertIn("Put in the merge queue", row)
+
+    def test_a_yes_that_comes_from_github_merges_nothing(self):
+        def agent():
+            self.change(self.agent, "A", "Pending", "Agreed")
+            self.push(self.agent)
+        self.assertEqual(self.merging(agent)[0], "")
+
+    def test_an_answer_with_text_merges_nothing(self):
+        self.assertEqual(self.merging(lambda: self.change(self.mine, "A", "Pending", "Answered"))[0], "")
+
+    def test_an_action_changed_here_merges_nothing(self):
+        def both():
+            self.agree("A")
+            self.change(self.mine, "A", "pull/7", "pull/8")
+        self.assertEqual(self.merging(both)[0], "")
+
+    def test_a_pull_request_that_moved_or_is_not_ready_is_not_merged(self):
+        for number, (pull, why) in enumerate((({"headRefOid": "b" * 40}, "other changes"), ({"mergeStateStatus": "BLOCKED"}, "not ready"))):
+            with self.subTest(why):
+                if number:
+                    self.setUp()
+                done, row = self.merging(lambda: self.agree("A"), pull)
+                self.assertEqual(done, "")
+                self.assertIn(why, row)
+
+    def test_a_merge_done_before_is_not_repeated(self):
+        done, row = self.merging(lambda: self.agree("A"), {"state": "MERGED"})
+        self.assertEqual(done, "")
+        self.assertIn("Merged from", row)
+
+    def test_without_gh_the_answer_still_leaves(self):
+        done, row = self.merging(lambda: self.agree("A"), gh=False)
+        self.assertEqual(done, "")
+        self.assertIn("gh", row)
+        self.assertIn('Status: "Agreed"', row)
+
+    def test_a_question_that_changed_meanwhile_merges_nothing(self):
+        def both():
+            self.change(self.agent, "A", "Send it", "Send it now")
+            self.push(self.agent)
+            self.agree("A")
+        done, row = self.merging(both)
+        self.assertEqual(done, "")
+        self.assertIn('Status: "Pending"', row)
+
+    def test_only_a_merge_is_an_action(self):
+        def odd():
+            for folder in (self.mine,):
+                self.change(folder, "A", "merge https://github.com/me/shop/pull/7", "merge https://github.com/me/shop/pull/7; rm x")
+            self.push(self.mine)
+            self.agree("A")
+        done, row = self.merging(odd)
+        self.assertEqual(done, "")
+        self.assertIn("cannot be read", row)
+
     def test_changes_travel_both_ways(self):
         self.note(self.agent, "C").write_text("new\n", encoding="utf-8")
         self.push(self.agent)

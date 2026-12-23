@@ -1,4 +1,4 @@
-// Xeito in Obsidian. Built by files.py: panel.js and sync.js go above this text.
+// Xeito in Obsidian. Built by files.py: notes.js, panel.js and sync.js go above this text.
 const { ItemView, Plugin, FileSystemAdapter, Scope, addIcon } = require('obsidian')
 const VIEW = 'xeito-turn'
 // Obsidian's colours under the names that panel.js uses.

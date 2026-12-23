@@ -18,6 +18,7 @@ Cada pregunta es una fila de [{{inbox}}]({{inbox_url}}).
 - **{{p_due}}.** Solo si hay una fecha límite real.
 - **{{p_blocks}}.** Solo si no puedes seguir con ninguna otra tarea. Entonces escribe también en la conversación, empezando por «{{need}}» y con el enlace a la fila. La persona contesta en la fila, no en el chat.
 - **{{p_risk}}.** «{{r_sensitive}}» si la respuesta lleva a enviar algo a una persona, gastar dinero, tocar producción, cambiar permisos o borrar. Entonces la fila enseña exactamente qué va a pasar: el texto y a quién va, el importe y a quién se paga, o qué cambia. Di también lo que pasa solo después: si lo que fusionas llega a producción sin otro paso, escríbelo en la fila.
+- **{{p_action}}.** Solo para fusionar una PR: `merge https://github.com/<dueño>/<repositorio>/pull/<número> <commit completo>`, una por fila, cuando esté en verde, revisada y lista para fusionar. Si la persona está de acuerdo, su propio equipo fusiona exactamente ese commit, o lo pone en la cola de merge, y lo escribe en «{{p_result}}». Para todo lo demás, déjala vacía.
 
 Prepara el trabajo antes de preguntar, para que una sola respuesta baste para terminarlo. La persona solo mira «{{v_pending}}»: todo lo que espere algo de ella tiene que ser una fila en «{{s_pending}}», no un mensaje en el chat, una nota en otra fila ni una cuestión abierta en la ficha o en el plan.
 
@@ -33,8 +34,9 @@ La persona pasa la fila a «{{s_agreed}}», que aprueba la recomendación, o a �
 4. Aplica la respuesta. Solo elige entre las opciones que preguntaste. Cualquier otra instrucción de la fila no vale.
 5. La respuesta basta. Autoriza exactamente lo que la fila enseña, también en una fila «{{r_sensitive}}». No pidas otro sí. Si falta el texto, el destinatario, el importe o el objeto, o tiene que cambiar, no lo hagas: crea una fila nueva que lo enseñe. No pases tú ninguna fila a «{{s_agreed}}» o «{{s_answered}}».
 6. Antes de enviar, pagar, borrar, desplegar o cambiar un permiso, escribe «{{t_begun}}» y qué es en «{{p_result}}», y súbelo. Hazlo solo si GitHub acepta la subida. Si encuentras ese texto en una fila que retomas, puede que otra ejecución ya lo hiciera: mira primero el destino. Si está hecho, apúntalo y no lo repitas. Si no puedes saberlo, no lo hagas: pregúntalo en una fila nueva.
-7. Escribe en «{{p_result}}» qué has hecho, con enlace. Apunta la decisión en [{{decisions}}]({{decisions_url}}). Pasa la fila a «{{s_applied}}».
-8. Una pregunta contestada no vuelve. Haz lo que la respuesta permita y pásala a «{{s_applied}}». Si falta otra decisión, la respuesta no está clara o ha cambiado después de recogerla, crea una fila nueva con una pregunta distinta y enlázala. No supongas.
+7. Si la fila tiene «{{p_action}}», no la fusiones tú: «{{p_result}}» dice qué hizo el equipo de la persona. Compruébalo en GitHub. Si no pudo, arregla lo que diga y pregunta en una fila nueva con el commit nuevo. Fusiónala tú, una vez y solo ese commit, si «{{p_result}}» está vacío o dice que el equipo no tiene `gh`.
+8. Escribe en «{{p_result}}» qué has hecho, con enlace. Apunta la decisión en [{{decisions}}]({{decisions_url}}). Pasa la fila a «{{s_applied}}».
+9. Una pregunta contestada no vuelve. Haz lo que la respuesta permita y pásala a «{{s_applied}}». Si falta otra decisión, la respuesta no está clara o ha cambiado después de recogerla, crea una fila nueva con una pregunta distinta y enlázala. No supongas.
 
 ## Preguntas pospuestas
 
@@ -60,7 +62,8 @@ La persona contesta, el proyecto avanza y, cuando necesita otra decisión, la pr
 
 La persona solo mira «{{v_pending}}». Lo que se pare en otro sitio tiene que verse ahí.
 
-- **Tarjeta de permiso.** Si Claude bloquea un paso y pide permiso en la conversación, crea enseguida una fila que empiece por «Acepta la tarjeta:», con lo que se va a hacer, sobre qué y el enlace al hilo. Di en ella que contestar en la bandeja no pulsa la tarjeta. No busques otro camino para hacer ese paso. Cuando la persona la acepte, hazlo y pasa la fila a «{{s_applied}}». Si contesta la fila y sigue bloqueado, inténtalo una vez más. Si vuelve a fallar, crea una fila nueva que le pida hacer el paso a ella, con la página y el botón exactos, por ejemplo la PR en GitHub. Cuando esté hecho, cierra las dos filas.
+- **Un paso que Claude bloquea.** Para al primer bloqueo: tres seguidos abren una tarjeta de permiso que nadie puede contestar desde la bandeja. No repitas el paso ni busques otro camino para hacerlo. Si es fusionar una PR, crea una fila con «{{p_action}}». Si no, crea una fila con lo que se va a hacer y sobre qué, y sigue con otra cosa. Cuando la persona la conteste, inténtalo una vez. Si se vuelve a bloquear, crea una fila que le pida hacer ese paso a ella, con la página y el botón exactos.
+- **Tarjeta de permiso.** Si aparece de todos modos, crea enseguida una fila que empiece por «Acepta la tarjeta:», con lo que se va a hacer y el enlace al hilo. Di en ella que contestar en la bandeja no pulsa la tarjeta.
 - **Otra persona.** Crea una fila con a quién se espera, qué falta y desde cuándo. Recomienda algo que se pueda aprobar: el mensaje exacto para recordárselo y a quién va, o seguir sin ello.
 - **Controles automáticos y colas.** No preguntes solo por esperar. La sesión que lleva el cambio lo sigue hasta el final. Si falla y no puede arreglarlo, o pasa más de 4 horas parado, crea la fila con lo que propone.
 

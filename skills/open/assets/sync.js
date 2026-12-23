@@ -3,6 +3,7 @@
 const { execFile } = require('child_process')
 const fs = require('fs')
 const nodePath = require('path')
+const { read, set } = require('./notes.js')
 const NONE = '0'.repeat(40)
 const WEEK = 7 * 864e5
 
@@ -93,6 +94,72 @@ function kept(cwd, sent = new Map(), more = []) {
   return now
 }
 
+// The one thing that an answer does from this computer, with the person's own GitHub account: merge a pull request.
+// It is an exact address and an exact commit, never a command.
+const MERGE = /^merge https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+) ([0-9a-f]{40})$/
+
+// GitHub's own gh, which keeps the sign-in. Obsidian does not get the PATH of the terminal.
+function gh(args) {
+  const env = { ...process.env, GH_PROMPT_DISABLED: '1', PATH: [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', nodePath.join(require('os').homedir(), '.local/bin')].join(nodePath.delimiter) }
+  return new Promise(done => execFile('gh', args, { env, timeout: 60000 }, (error, out, err) => done({ error, out, problem: error && (err.trim() || error.message) })))
+}
+async function github(query, values) {
+  const { error, out, problem } = await gh(['api', 'graphql', '--hostname', 'github.com', '-f', 'query=' + query, ...Object.entries(values).flatMap(([key, value]) => [typeof value === 'number' ? '-F' : '-f', `${key}=${value}`])])
+  let answer = null
+  try { answer = JSON.parse(out) } catch {}
+  // Without a session gh can also ask as nobody, and then the reason that it gives is another one.
+  const missing = !!error && !answer?.data && !!(await gh(['auth', 'token', '--hostname', 'github.com'])).error
+  return { data: answer?.data, missing, problem: error && (answer?.errors?.[0]?.message || problem) }
+}
+
+// What to write in the result.
+async function merge(names, action) {
+  const [, owner, name, number, commit] = action.match(MERGE) ?? []
+  if (!owner) return `${names.t_unmerged} ${names.t_badact}`
+  const link = `[${owner}/${name}#${number}](https://github.com/${owner}/${name}/pull/${number})`
+  const no = why => `${names.t_unmerged} ${link}, ${why}`
+  let pull, repo
+  for (let i = 0; i < 4; i++) {
+    const seen = await github(`query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { viewerDefaultMergeMethod
+      pullRequest(number: $number) { id state headRefOid mergeStateStatus isMergeQueueEnabled mergeQueueEntry { id } } } }`, { owner, name, number: +number })
+    if (seen.missing) return no(names.t_nogh)
+    repo = seen.data?.repository
+    pull = repo?.pullRequest
+    if (pull && pull.mergeStateStatus !== 'UNKNOWN') break
+    if (!pull && (seen.data || i === 3)) return no(seen.problem)
+    await new Promise(done => setTimeout(done, 2000)) // GitHub is still working it out
+  }
+  // Also when this computer did it before and could not write it down.
+  if (pull.headRefOid !== commit) return no(names.t_moved)
+  if (pull.state === 'MERGED') return `${names.t_merged} ${link}`
+  if (pull.mergeQueueEntry) return `${names.t_queued} ${link}`
+  if (pull.state !== 'OPEN' || !['CLEAN', 'HAS_HOOKS'].includes(pull.mergeStateStatus)) return no(names.t_unready)
+  const done = pull.isMergeQueueEnabled
+    ? await github('mutation($id: ID!, $commit: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $commit }) { clientMutationId } }', { id: pull.id, commit })
+    : await github('mutation($id: ID!, $commit: GitObjectID!, $method: PullRequestMergeMethod!) { mergePullRequest(input: { pullRequestId: $id, expectedHeadOid: $commit, mergeMethod: $method }) { clientMutationId } }', { id: pull.id, commit, method: repo.viewerDefaultMergeMethod })
+  return done.problem ? no(done.problem) : `${pull.isMergeQueueEnabled ? names.t_queued : names.t_merged} ${link}`
+}
+
+// The questions that the person has just agreed to on this computer. One that comes agreed from GitHub, where agents write, does nothing.
+async function act(cwd, names) {
+  if (!names.p_action) return
+  const list = (await git(cwd, ['diff', '--name-only', '-z', '--diff-filter=M', 'HEAD', '--', names.f_questions], { raw: true })).out.toString()
+  let fetched
+  for (const path of list.split('\0').filter(p => p.endsWith('.md'))) {
+    const file = nodePath.join(cwd, path), text = fs.readFileSync(file, 'utf8')
+    const now = read(text), old = read((await git(cwd, ['show', 'HEAD:' + path], { raw: true })).out.toString())
+    const action = now[names.p_action]
+    if (!action || action !== old[names.p_action] || old[names.p_status] !== names.s_pending || now[names.p_status] !== names.s_agreed) continue
+    // Without a connection everything waits for the next pass.
+    fetched ??= await git(cwd, ['fetch', '-q'])
+    if (!fetched.ok) throw new Error(fetched.problem)
+    // The question changed on GitHub: this yes is for the old text, and join() sets it aside.
+    if (!(await git(cwd, ['diff', '--quiet', 'HEAD', '@{u}', '--', path])).ok) continue
+    const result = await merge(names, action)
+    if (fs.readFileSync(file, 'utf8') === text) fs.writeFileSync(file, set(text, names.p_result, result))
+  }
+}
+
 async function exchange(cwd) {
   const { names } = JSON.parse(fs.readFileSync(nodePath.join(cwd, 'xeito.json'), 'utf8'))
   const failed = problem => ({ problem: problem || 'git failed', aside: kept(cwd) })
@@ -100,6 +167,7 @@ async function exchange(cwd) {
   if (fs.existsSync(nodePath.join(cwd, '.git', 'rebase-merge'))) await git(cwd, ['rebase', '--abort'])
   const dirty = async () => (await git(cwd, ['status', '--porcelain'])).out
   if (await dirty()) {
+    await act(cwd, names)
     await git(cwd, ['add', '-A'])
     const done = await git(cwd, ['commit', '-qm', 'Answer from this computer'])
     if (!done.ok) return failed(done.problem)

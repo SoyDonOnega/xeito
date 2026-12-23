@@ -13,7 +13,7 @@ views:
       and:
         - note["{{p_status}}"] == "{{s_pending}}"
         - formula.urgency != "{{u_snoozed}}"
-    order: [formula.urgency, "{{p_project}}", "{{p_question}}", "{{p_rec}}", "{{p_answer}}", "{{p_files}}", "{{p_status}}", "{{p_due}}", "{{p_risk}}"]
+    order: [formula.urgency, "{{p_project}}", "{{p_question}}", "{{p_rec}}", "{{p_answer}}", "{{p_files}}", "{{p_status}}", "{{p_due}}", "{{p_risk}}", "{{p_action}}"]
     sort:
       - property: formula.urgency
         direction: ASC
