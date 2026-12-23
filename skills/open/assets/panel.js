@@ -74,24 +74,57 @@ export const waits = (n, q) => q[n.p_status] === n.s_pending && wakesAt(n, q) <=
 
 const projectOf = (n, q) => (q[n.p_project] ?? '').replace(/^\[\[|\]\]$/g, '').split('|')[0].split('/').pop()
 
-// A notice from the system, once, for what stops a project: a question that blocks all of it or an answer that nobody moves.
+// What a question lacks to be one, by the name of the property. It would get lost: nobody could answer it, or no project would pick it up.
+const flaws = (n, q, cards) => [
+  ![n.s_pending, n.s_agreed, n.s_answered, n.s_picked, n.s_applied].includes(q[n.p_status]) && n.p_status,
+  ...[n.p_question, n.p_rec].filter(k => !q[k]),
+  cards.length && !cards.some(c => nameOf(c) === projectOf(n, q)) && n.p_project,
+].filter(Boolean)
+const nameOf = card => card.path.split('/').pop().replace(/\.md$/, '')
+
+// How each project is. Its agent leaves a sign each time that it works, and at least one a day: without one in 30 hours, its task does not run.
+const ORDER = ['silent', 'stuck', 'turn', 'way', 'idle', 'new']
+const SILENCE = 30 * 36e5
+const since = new Map() // when each silence was first seen: after the computer sleeps, the news needs a moment to arrive
+export function pulse(n, { all, cards }, sync) {
+  const bad = all.filter(q => q[n.p_status] !== n.s_applied && flaws(n, q, cards).length), good = all.filter(q => !bad.includes(q))
+  const fresh = sync && !sync.problem && Date.now() - sync.at < 90000
+  const projects = !n.c_seen ? [] : cards.filter(c => c[n.c_stage] !== n.c_closed).map(c => {
+    const mine = good.filter(q => projectOf(n, q) === nameOf(c)), at = +new Date(c[n.c_seen] || NaN) || 0, age = Math.abs(Date.now() - at)
+    if (!fresh || !at || age < SILENCE) since.delete(c.path)
+    else if (!since.has(c.path)) since.set(c.path, Date.now())
+    const silent = since.has(c.path) && Date.now() - since.get(c.path) > 120000
+    const turn = mine.filter(q => waits(n, q)).length
+    const how = !at ? 'new' : silent ? 'silent' : mine.some(q => stuck(n, q)) ? 'stuck' : turn ? 'turn'
+      : (c[n.c_doing] && age < 108e5) || mine.some(q => [n.s_agreed, n.s_answered, n.s_picked].includes(q[n.p_status])) ? 'way' : 'idle'
+    return { card: c, name: nameOf(c), at, how, turn }
+  }).sort((a, b) => ORDER.indexOf(a.how) - ORDER.indexOf(b.how) || a.name.localeCompare(b.name))
+  // What has stopped counts too.
+  return { bad, good, projects, count: good.filter(q => waits(n, q) || stuck(n, q)).length + bad.length + projects.filter(p => p.how === 'silent').length }
+}
+
+// A notice from the system, once, for what stops a project: a question that blocks all of it, an answer that nobody moves or no sign of life.
 // Off until the person turns it on, in each app. The list holds what was already said.
 const TOLD = 'xeito-told'
 const told = () => { try { return JSON.parse(localStorage.getItem(TOLD)) } catch { return null } }
 const allowed = () => typeof Notification !== 'undefined' && Notification.permission === 'granted'
-export function notices(n, all, open, quiet, notify) {
+export function notices(n, { good, projects }, open, quiet, notify) {
   const before = told()
   if (!before) return
-  const now = all.flatMap(q => (waits(n, q) && q[n.p_blocks] === 'true' ? [[`${q.path} ${q[n.p_until] ?? ''}`, q, n.u_blocks.replace(/^\d · /, '')]] : stuck(n, q) ? [[q.path + ' stuck', q, n.t_stuck]] : []))
+  const text = q => (q[n.p_question] ?? '').replace(LINK, (all, name) => name ?? all)
+  const now = [
+    ...good.flatMap(q => (waits(n, q) && q[n.p_blocks] === 'true' ? [[`${q.path} ${q[n.p_until] ?? ''}`, q.path, `${projectOf(n, q)} · ${n.u_blocks.replace(/^\d · /, '')}`, text(q)]]
+      : stuck(n, q) ? [[q.path + ' stuck', q.path, `${projectOf(n, q)} · ${n.t_stuck}`, text(q)]] : [])),
+    ...projects.filter(p => p.how === 'silent').map(p => [p.card.path + ' silent', p.card.path, `${p.name} · ${n.h_silent}`, n.t_silent.replace(/:$/, '.')]),
+  ]
   const keys = now.map(([key]) => key)
   if (JSON.stringify(keys) !== JSON.stringify(before)) localStorage.setItem(TOLD, JSON.stringify(keys))
   if (quiet) return
-  for (const [key, q, why] of now) {
+  for (const [key, path, title, body] of now) {
     if (before.includes(key)) continue
-    const title = `${projectOf(n, q)} · ${why}`, body = (q[n.p_question] ?? '').replace(LINK, (all, name) => name ?? all)
     if (!allowed()) { notify?.(title, body); continue }
     const notice = new Notification(title, { body, tag: key })
-    notice.onclick = () => { window.focus(); open(q.path); notice.close() }
+    notice.onclick = () => { window.focus(); open(path); notice.close() }
   }
 }
 
@@ -107,7 +140,7 @@ export function panel(n, host) {
   const project = q => projectOf(n, q)
 
   // What the person saw is what they approve: any change since then stops the answer.
-  const seen = q => JSON.stringify([n.p_question, n.p_project, n.p_rec, n.p_risk, n.p_action].map(k => q[k] ?? ''))
+  const seen = q => JSON.stringify([n.p_question, n.p_project, n.p_rec, n.p_risk, n.p_action, n.p_options].map(k => q[k] ?? ''))
   // Snooze works as in T3 Code: the question leaves the list and the count until its time, and the project goes on with the rest.
   const wakes = q => wakesAt(n, q)
   const pad = x => String(x).padStart(2, '0')
@@ -197,6 +230,7 @@ export function panel(n, host) {
   .xeito summary:hover { color: var(--ink); }
   .xeito summary:focus-visible, .xeito input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .xeito-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; margin-bottom: 24px; }
+  .xeito button.link.xeito-name { padding: 0; color: var(--ink); font-size: 14px; font-weight: 700; } .xeito-last { margin-left: auto; }
   .xeito-row { border-top: 1px solid var(--line); padding: 12px 0; }
   .xeito-note { border: 1px solid #F2766B; border-radius: 8px; padding: 10px 14px; margin-bottom: 24px; }
   .desk > .xeito-inbox { position: absolute; right: 16px; top: 12px; z-index: 9; }
@@ -234,8 +268,8 @@ export function panel(n, host) {
         } else if (!(await host.notify?.(n.v_turn, n.t_notices, true))) { blocked = true; return draw() }
         unseen = !allowed()
         localStorage.setItem(TOLD, '[]')
-        const all = await host.questions().catch(() => [])
-        notices(n, all, reach, true) // what is on screen now is not news
+        const [notes, sync] = await Promise.all([host.notes(), host.status().catch(() => null)]).catch(() => [])
+        if (notes) notices(n, pulse(n, notes, sync), reach, true) // what is on screen now is not news
       }
       draw()
     })
@@ -420,10 +454,12 @@ export function panel(n, host) {
       meta.append(clock)
     }
     const choose = () => {
-      const yes = button(n.s_agreed, 'main', () => send(n.s_agreed))
-      yes.disabled = full === null
+      // The first option is the one that the project recommends. A question with an action has no options: it is that or nothing.
+      const options = n.p_options && !q[n.p_action] ? [...new Set(listed(q[n.p_options]).map(o => String(o).trim()).filter(Boolean))] : []
+      const picks = options.length > 1 ? options.map((o, i) => button(o, i ? 'option' : 'main', () => send(n.s_answered, o))) : [button(n.s_agreed, 'main', () => send(n.s_agreed))]
+      for (const b of picks) b.disabled = full === null
       // The main one goes last, at the right edge.
-      actions.replaceChildren(button(n.b_answer, '', () => write().focus()), yes)
+      actions.replaceChildren(button(n.b_answer, '', () => write().focus()), ...picks.reverse())
     }
     box.append(problem, actions)
     if (drafts.has(q.path)) write()
@@ -436,6 +472,7 @@ export function panel(n, host) {
       body.hidden = !full
       const main = actions.querySelector('.main')
       if (main) main.disabled = drafts.has(q.path) && !drafts.get(q.path).text.trim()
+      for (const b of actions.querySelectorAll('.option')) b.disabled = false
     }).catch(() => { shown = '' }) // read it again at the next draw
     return box
   }
@@ -453,6 +490,31 @@ export function panel(n, host) {
     const actions = el('div', 'xeito-do')
     actions.append(button(n.t_open, 'link', () => host.open(q.path)))
     box.append(actions)
+    return box
+  }
+
+  // A question that nobody could answer as it is: what it lacks and the way to its note.
+  function broken(q, cards) {
+    const box = el('div', 'xeito-row'), meta = el('div', 'xeito-meta'), actions = el('div', 'xeito-do')
+    meta.append(el('b', '', project(q) || nameOf(q)), el('span', 'xeito-red', n.t_broken))
+    actions.append(button(n.t_open, 'link', () => host.open(q.path)))
+    box.append(meta, linked('p', '', q[n.p_question] || nameOf(q)), el('p', 'xeito-sub', `${n.t_lacks} ${flaws(n, q, cards).join(', ')}`), actions)
+    return box
+  }
+
+  function ago(at) {
+    const hours = Math.floor((Date.now() - at) / 36e5)
+    if (hours < 1) return n.t_lately
+    return new Intl.RelativeTimeFormat(n.t_lang, { numeric: 'always' }).format(hours < 48 ? -hours : -Math.floor(hours / 24), hours < 48 ? 'hour' : 'day')
+  }
+  const TONE = { silent: 'red', stuck: 'red', way: 'blue' }
+  function alive({ card, name, at, how, turn }) {
+    const box = el('div', 'xeito-row'), meta = el('div', 'xeito-meta')
+    const open = button(name, 'link xeito-name', () => host.open(card.path)), last = el('span', 'xeito-last', at ? ago(at) : '')
+    meta.append(open, el('span', TONE[how] ? 'xeito-' + TONE[how] : '', { new: n.h_new, silent: n.h_silent, stuck: n.h_stuck, turn: n.h_turn, way: n.h_way, idle: n.h_idle }[how] + (how === 'turn' ? ` · ${turn}` : '')), last)
+    box.append(meta)
+    const more = how === 'silent' ? `${n.t_silent} https://claude.ai/code/routines` : how === 'way' ? card[n.c_doing] : how === 'idle' ? card[n.c_next] : ''
+    if (more) box.append(linked('p', 'xeito-sub', more))
     return box
   }
 
@@ -541,21 +603,22 @@ export function panel(n, host) {
   async function draw() {
     if (busy) return
     const mine = ++asked
-    const [all, sync] = await Promise.all([
-      host.questions().catch(() => null),
+    const [notes, sync] = await Promise.all([
+      host.notes().catch(() => null),
       host.status().catch(() => null),
     ])
-    if (!all || busy || mine !== asked) return // a newer reading is on its way
-    notices(n, all, host.reach ?? reach, !page.hidden && document.hasFocus(), host.notify)
+    if (!notes || busy || mine !== asked) return // a newer reading is on its way
+    const now = pulse(n, notes, sync), { bad, good: all, projects } = now
+    notices(n, now, host.reach ?? reach, !page.hidden && document.hasFocus(), host.notify)
     const snoozed = all.filter(q => q[n.p_status] === n.s_pending && !waits(n, q)).sort((a, b) => wakes(a) - wakes(b))
     const turn = all.filter(q => waits(n, q)).sort((a, b) => urgency(a)[0] - urgency(b)[0] || (a[n.p_due] || '9').localeCompare(b[n.p_due] || '9') || a.path.localeCompare(b.path))
     const done = all.filter(q => q[n.p_status] === n.s_applied).sort((a, b) => b.mtime - a.mtime)
     const way = all.filter(q => ![n.s_pending, n.s_applied].includes(q[n.p_status]))
     const problem = !sync || Date.now() - sync.at > 90000 ? n.t_stale : sync.refused?.length ? `${n.t_refused} ${sync.refused.join(', ')}` : sync.problem ? n.t_unsent : ''
     aside = (sync?.aside ?? []).filter(a => !dismissed.includes(a.at))
-    waiting = turn.length + way.filter(q => stuck(n, q)).length // what is stopped counts too
+    waiting = now.count
     label()
-    const state = JSON.stringify([turn, snoozed, undo, way, way.map(q => stuck(n, q)), done, problem, aside])
+    const state = JSON.stringify([turn, snoozed, undo, way, way.map(q => stuck(n, q)), done, problem, aside, bad, projects.map(p => [p, p.at && ago(p.at)])])
     if (page.hidden || state === shown) return
     shown = state
     const active = document.activeElement
@@ -575,6 +638,12 @@ export function panel(n, host) {
       note.append(el('b', '', mine[n.p_question]), el('p', '', `${n.t_aside} ${put.filter(Boolean).join(' · ')}`), actions)
       inside.append(note)
     }
+    const silent = projects.filter(p => p.how === 'silent')
+    if (silent.length) {
+      const note = linked('div', 'xeito-note', `${silent.map(p => p.name).join(', ')} · ${n.h_silent}. ${n.t_silent} https://claude.ai/code/routines`)
+      note.setAttribute('role', 'status')
+      inside.append(note)
+    }
     if (undo) {
       const { q, was, until } = undo, note = el('div', 'xeito-undo'), at = when(+new Date(until))
       note.setAttribute('role', 'status')
@@ -592,10 +661,12 @@ export function panel(n, host) {
     }
     if (blocked) inside.append(el('p', 'xeito-red', n.t_nonotices))
     inside.append(
+      section('bad', n.t_wrong, bad.map(q => broken(q, notes.cards))),
       section('turn', n.v_pending ?? n.s_pending, turn.map(q => { const c = card(q); c.dataset.path = q.path; return c })),
       section('way', n.v_way, way.map(q => row(q))),
       section('snoozed', n.v_snoozed, snoozed.map(sleeper)),
       section('done', n.v_done, done.map(q => row(q, true))),
+      section('projects', n.v_projects, projects.map(alive)),
     )
     const inMenu = !!active?.closest?.('.xeito-menu')
     const top = page.scrollTop

@@ -11,6 +11,7 @@ init also refreshes the guide, the views and the workflow. It never touches ques
 The token is not an argument on purpose: it goes in the secrets of the repository, on the web.
 """
 import argparse
+import datetime
 import json
 import pathlib
 import re
@@ -23,7 +24,7 @@ ASSETS = ROOT / "assets"
 INCLUDE = re.compile(r"\{\{>([a-z-]+\.md)\}\}")
 TOKEN = re.compile(r"\{\{([a-z_]+)\}\}")
 FIRE = re.compile(r"https://api\.anthropic\.com/v1/claude_code/routines/trig_[A-Za-z0-9]+/fire")
-KEEP = ("p_", "s_", "r_", "u_", "v_", "c_", "f_", "b_", "t_", "z_", "inbox")
+KEEP = ("p_", "s_", "r_", "u_", "v_", "c_", "f_", "b_", "t_", "z_", "h_", "inbox")
 
 
 def load(path):
@@ -67,6 +68,19 @@ def secret_name(project):
     return "XEITO_" + (re.sub(r"[^A-Za-z0-9]+", "_", plain).strip("_").upper() or "PROJECT")
 
 
+def sign(folder, config, project):
+    """The first sign of life of a project that is connected: from here, silence means that its task does not run."""
+    n = config["names"]
+    card = folder / n["f_projects"] / (project + ".md")
+    text = card.read_text(encoding="utf-8") if card.exists() else ""
+    front = re.match(r"---\r?\n(.*?\n)---", text, re.S)
+    if not front or re.search(rf'^{re.escape(n["c_seen"])}: *["\']?[^"\'\s]', front[1], re.M) or re.search(rf'^{re.escape(n["c_stage"])}: *["\']?{re.escape(n["c_closed"])}', front[1], re.M):
+        return
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rest = re.sub(rf'^{re.escape(n["c_seen"])}:.*\n', "", front[1], flags=re.M)
+    card.write_text(text[:front.start(1)] + rest + f'{n["c_seen"]}: "{now}"\n' + text[front.end(1):], encoding="utf-8")
+
+
 def places(config, project=None):
     n = config["names"]
     link = lambda path: path.replace(" ", "%20")
@@ -92,6 +106,9 @@ def init(folder, lang, repo):
     put(folder / ".github/xeito/fire.py", (ASSETS / "files" / "fire.py").read_text(encoding="utf-8"), True)
     put(folder / names["f_decisions"], f"# {names['decisions']}\n\n| {names['d_date']} | {names['p_project']} | {names['d_decision']} | {names['d_why']} |\n|---|---|---|---|\n")
     put(folder / names["f_questions"] / ".gitkeep", "")
+    for project, entry in config["projects"].items():
+        if entry["fire"]:
+            sign(folder, config, project)
     # Agents can push here, so nothing that Obsidian runs may come from the repository.
     put(folder / ".gitignore", ".DS_Store\n.obsidian/\n.trash/\n", True)
 
@@ -117,6 +134,7 @@ def connect(folder, project, url):
         sys.exit("that is not the address of a Claude task")
     config["projects"][project]["fire"] = url
     save(folder, config)
+    sign(folder, config, project)
 
 
 def texts(folder, project, timezone):

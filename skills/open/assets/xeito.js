@@ -11,9 +11,10 @@ async function send(what, params, body) {
 }
 
 const { page, tab, style, draw, show } = panel(n, {
-  async questions() {
+  async notes() {
     const files = await (await fetch('/api/fronts?vault=' + encodeURIComponent(vault))).json()
-    return files.filter(f => f.path.startsWith(`${vault}/${n.f_questions}/`) && f.front).map(f => ({ ...read(f.front), path: f.path, mtime: f.mtime }))
+    const of = folder => files.filter(f => f.path.startsWith(`${vault}/${folder}/`)).map(f => ({ ...read(f.front ?? ''), path: f.path, mtime: f.mtime }))
+    return { all: of(n.f_questions), cards: of(n.f_projects) }
   },
   async read(path) {
     const note = await fetch('/api/note?path=' + encodeURIComponent(path))

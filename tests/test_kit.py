@@ -101,6 +101,18 @@ class Files(unittest.TestCase):
         self.git("commit", "-qm", "x", "--allow-empty")
         return self.git("rev-parse", "HEAD")
 
+    def test_a_connected_project_starts_with_a_sign_of_life(self):
+        card = self.root / "Proyectos/Tienda.md"
+        before = card.read_text(encoding="utf-8")
+        self.assertIn('Última señal: ""', before)
+        files.connect(self.root, "Tienda", "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire")
+        after = card.read_text(encoding="utf-8")
+        self.assertRegex(after, r'(?m)^Última señal: "20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ"$')
+        self.assertEqual(after.count("Última señal"), 1)
+        self.assertEqual(before.split("---")[2], after.split("---")[2])
+        files.init(self.root, "es", "me/inbox")  # an update does not renew it
+        self.assertEqual(card.read_text(encoding="utf-8"), after)
+
     def ask(self, status, project="Tienda", name="¿Qué pasarela?"):
         text = (self.root / "Plantillas/Pregunta.md").read_text(encoding="utf-8")
         text = text.replace('Proyecto: ""', f'Proyecto: "{project}"').replace('Estado: "Pendiente"', f'Estado: "{status}"')

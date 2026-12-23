@@ -12,7 +12,7 @@ class Turn extends ItemView {
   async onOpen() {
     const { app, names: n } = this.plugin
     const { page, style, draw, show, submit } = panel(n, {
-      questions: () => this.plugin.questions(),
+      notes: () => this.plugin.notes(),
       async read(path) { return { text: await app.vault.read(app.vault.getFileByPath(path)) } },
       async write(path, text, { text: before }) {
         let saved = false
@@ -72,10 +72,11 @@ module.exports = class Xeito extends Plugin {
     // A snoozed question comes back without any change in the files.
     this.registerInterval(window.setInterval(() => { this.count(); for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) leaf.view.draw?.() }, 10000))
   }
-  async questions() {
+  async notes() {
     const { vault } = this.app
-    const files = vault.getMarkdownFiles().filter(f => f.path.startsWith(this.names.f_questions + '/'))
-    return (await Promise.all(files.map(async f => ({ ...read(await vault.read(f)), path: f.path, mtime: f.stat.mtime })))).filter(q => q[this.names.p_status])
+    const of = folder => Promise.all(vault.getMarkdownFiles().filter(f => f.path.startsWith(folder + '/')).map(async f => ({ ...read(await vault.read(f)), path: f.path, mtime: f.stat.mtime })))
+    const [all, cards] = await Promise.all([of(this.names.f_questions), of(this.names.f_projects)])
+    return { all, cards }
   }
   // Always at the top right.
   inbox() {
@@ -93,12 +94,12 @@ module.exports = class Xeito extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) leaf.tabHeaderEl?.removeAttribute('aria-label')
   }
   async count() {
-    const all = await this.questions().catch(() => null)
-    if (!all) return
-    const waiting = all.filter(q => waits(this.names, q) || stuck(this.names, q)).length
-    this.button.count(waiting)
+    const notes = await this.notes().catch(() => null)
+    if (!notes) return
+    const now = pulse(this.names, notes, this.status)
+    this.button.count(now.count)
     // Also with the tab closed.
-    notices(this.names, all, () => this.reveal(), document.hasFocus() && this.app.workspace.getActiveViewOfType(Turn))
+    notices(this.names, now, () => this.reveal(), document.hasFocus() && this.app.workspace.getActiveViewOfType(Turn))
   }
   async reveal() {
     const { workspace } = this.app

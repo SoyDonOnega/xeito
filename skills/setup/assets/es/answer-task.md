@@ -1,6 +1,6 @@
 {{>store.md}}
 
-Abre la bandeja {{inbox_url}} y lee las filas del proyecto «{{project_name}}» ({{card_url}}) en «{{s_agreed}}» o «{{s_answered}}», y las «{{s_picked}}» que lleven más de 4 horas sin moverse. Si no hay ninguna, sigue con el plan.
+Lo primero, deja la señal de vida que pide la guía {{guide_url}}, también cuando no haya nada que hacer. Después, abre la bandeja {{inbox_url}}, corrige las filas de este proyecto a las que les falte el estado, la pregunta o la recomendación, y lee las filas del proyecto «{{project_name}}» ({{card_url}}) en «{{s_agreed}}» o «{{s_answered}}», y las «{{s_picked}}» que lleven más de 4 horas sin moverse. Si no hay ninguna, sigue con el plan.
 
 Si hay, sigue el apartado «Recibir la respuesta» de la guía {{guide_url}}: escribe «{{p_taken}}», pasa la fila a «{{s_picked}}», vuelve a leerla, comprueba que su texto no ha cambiado desde que la persona contestó, aplica la respuesta, escribe «{{p_result}}», apunta la decisión en {{decisions_url}} y pasa la fila a «{{s_applied}}». Si el trabajo sigue en otra sesión, déjala en «{{s_picked}}» y di en «{{p_result}}» qué falta.
 

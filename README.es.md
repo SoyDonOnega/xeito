@@ -30,7 +30,9 @@ En Naveta, en Obsidian o en las dos. Las preguntas son archivos Markdown de un r
 
 Naveta y Obsidian envían tu respuesta mientras están abiertos. En las dos, el pulpo de arriba a la derecha enseña cuántas preguntas te esperan o se han parado, y te lleva a ellas desde cualquier nota. Cmd+Intro (Ctrl+Intro) envía la respuesta que estás escribiendo. Puedes adjuntarle archivos, de hasta 25 MB cada uno.
 
-Pulsa la campana de arriba en una de las dos y el sistema te avisa, una vez, cuando una pregunta para un proyecto entero o una respuesta se atasca. Nada más manda avisos. Cuando un proyecto ha terminado, propone cerrarse con una pregunta más, y solo tu respuesta lo cierra.
+Si una pregunta tiene unas pocas respuestas posibles, cada una es un botón. Al final de la página, **Projects** dice cómo está cada proyecto: te espera, está trabajando, no tiene nada que hacer o, en rojo, lleva 30 horas sin dar señales de vida.
+
+Pulsa la campana de arriba en una de las dos y el sistema te avisa, una vez, cuando una pregunta para un proyecto entero, una respuesta se atasca o un proyecto no da señales de vida. Nada más manda avisos. Cuando un proyecto ha terminado, propone cerrarse con una pregunta más, y solo tu respuesta lo cierra.
 
 ## Posponer
 

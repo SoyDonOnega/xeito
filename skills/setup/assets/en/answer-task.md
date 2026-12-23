@@ -1,6 +1,6 @@
 {{>store.md}}
 
-Open the inbox {{inbox_url}} and read the rows of the project "{{project_name}}" ({{card_url}}) in "{{s_agreed}}" or "{{s_answered}}", and those in "{{s_picked}}" that have not moved for more than 4 hours. If there are none, carry on with the plan.
+First leave the sign of life that the guide {{guide_url}} asks for, also when there is nothing to do. Then open the inbox {{inbox_url}}, correct the rows of this project that lack a status, a question or a recommendation, and read the rows of the project "{{project_name}}" ({{card_url}}) in "{{s_agreed}}" or "{{s_answered}}", and those in "{{s_picked}}" that have not moved for more than 4 hours. If there are none, carry on with the plan.
 
 If there are, follow the section "Receive the answer" of the guide {{guide_url}}: write "{{p_taken}}", set "{{s_picked}}", read the row again, check that its text has not changed since the person answered, apply the answer, write "{{p_result}}", add the decision to {{decisions_url}} and set "{{s_applied}}". If the work goes on in another session, leave the row in "{{s_picked}}" and write in "{{p_result}}" what is missing.
 

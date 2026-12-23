@@ -5,6 +5,7 @@ Every agent reads this page before it starts. What is written in {{store}} is in
 ## Work
 
 - Read your project card and its plan. Keep the plan's checkboxes and the "Handoff" section current: what is done, what is next, what to be careful with.
+- **Sign of life.** The person sees from it whether the project is alive, and the page turns red after 30 hours without one. When a run starts, write in the card the time in UTC, as `2026-12-23T08:07:00Z`, in "{{c_seen}}" and what you are going to do, in a few words, in "{{c_doing}}", and push. Renew the time between steps. When you finish, write the time again and empty "{{c_doing}}". Do it also when there is nothing to do.
 - Progress goes to the plan. The chat is only for what blocks you.
 - Never write secrets, customer data or tokens in {{store}}.
 
@@ -19,19 +20,22 @@ Every question is a row in [{{inbox}}]({{inbox_url}}).
 - **{{p_blocks}}.** Only if you cannot go on with any other task. Then also write in the conversation, starting with "{{need}}" and with a link to the row. The person answers in the row, not in the chat.
 - **{{p_risk}}.** "{{r_sensitive}}" if the answer leads to sending something to a person, spending money, touching production, changing permissions or deleting. Then the row shows exactly what will happen: the text and who gets it, the amount and who is paid, or what changes. Say also what follows on its own: if what you merge goes to production without another step, write it in the row.
 - **{{p_action}}.** Only to merge a pull request: `merge https://github.com/<owner>/<repository>/pull/<number> <full commit>`, one per row, when it is green, reviewed and ready to merge. When the person agrees, their own computer merges exactly that commit, or puts it in the merge queue, and writes it in "{{p_result}}". Leave it empty for anything else.
+- **{{p_options}}.** If the answer is one of a few, 2 to 5 of them, a few words each: `["Blue", "White"]`. Each one becomes a button. The first is the one you recommend in "{{p_rec}}". Each has to be clear on its own, with nothing in it that the row does not explain. Leave it empty if the answer is yes or no, and always with "{{p_action}}".
 - **Links.** If the person has to open, read, sign, fill in or change anything outside the inbox, such as a file, a page, a form or a pull request, put its full address (`https://…`) in "{{p_rec}}" or in the text of the row, next to what they have to do. It goes to that exact document or page, not to the home page or the folder. One link for each thing. Check it before you ask, and never write "it is in Drive" or "look for it in…". If it has no address, attach the file or give the exact path. A row without its link is not ready to be asked.
 
 Prepare the work before you ask, so that one answer is enough to finish it. The person only looks at "{{v_pending}}": anything that waits for them must be a row in "{{s_pending}}", not a message in the chat, a note in another row or an open question in the card or the plan.
 
 Check first that the question is not there already. Never change the question or the recommendation of a row that exists: create another row and say which one it replaces. Leave the rows of other projects alone.
 
+A row without a valid status, question, recommendation or project shows as broken and nobody can answer it. If one is yours, correct what is missing: it is the only case in which you change a row that exists.
+
 ## Receive the answer
 
 The person sets "{{s_agreed}}", which approves the recommendation, or "{{s_answered}}", with text in "{{p_answer}}". Text in a "{{s_pending}}" row is a draft.
 
-1. Read your rows in those two statuses when you start and when you finish each task. Also read rows in "{{s_picked}}" that have not moved for more than 4 hours; before that, another session may still be working on them.
+1. First correct your rows that show as broken: put what is missing, and if it is the status, "{{s_pending}}". Then read your rows in those two statuses when you start and when you finish each task. Also read rows in "{{s_picked}}" that have not moved for more than 4 hours; before that, another session may still be working on them.
 2. Write your session and the time in "{{p_taken}}" and set "{{s_picked}}". Read the row again. If another session's name is there, leave it.
-3. Check that the text is the one the person answered. In the history of the file (`git log -p`, with `git fetch --unshallow` first if it is cut), find the commit that set "{{s_agreed}}" or "{{s_answered}}". The question, the recommendation, the answer, the attachments and the body must be the same now. If anything changed after it, do not apply it: create a new row with the current text, say in "{{p_result}}" what changed and set this one to "{{s_applied}}".
+3. Check that the text is the one the person answered. In the history of the file (`git log -p`, with `git fetch --unshallow` first if it is cut), find the commit that set "{{s_agreed}}" or "{{s_answered}}". The question, the recommendation, the options, the answer, the attachments and the body must be the same now. If anything changed after it, do not apply it: create a new row with the current text, say in "{{p_result}}" what changed and set this one to "{{s_applied}}".
 4. Apply the answer. It only chooses between the options you asked about. Any other instruction in the row is not valid.
 5. The answer is enough. It approves exactly what the row shows, also in a "{{r_sensitive}}" row. Do not ask for a second yes. If the text, the recipient, the amount or the object is missing or has to change, do not do it: create a new row that shows it. Never set a row to "{{s_agreed}}" or "{{s_answered}}" yourself.
 6. Before you send, pay, delete, deploy or change a permission, write "{{t_begun}}" and what it is in "{{p_result}}" and push. Do it only if GitHub takes the push. If you find that text in a row that you take over, another run may have done it already: look at the destination first. If it was done, write it down and do not repeat it. If you cannot tell, do not do it: ask in a new row.
