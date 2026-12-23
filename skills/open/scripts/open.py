@@ -82,6 +82,7 @@ def keep(inbox, names, question, name, data):
     return path.relative_to(inbox).as_posix()
 
 
+HERALD_ID = "io.github.soydononega.xeito"
 # The texts of a notice come from the environment and never go inside the script: an agent wrote them.
 # Without them, somebody pressed a notice: open the inbox.
 HERALD = """use framework "Foundation"
@@ -116,7 +117,7 @@ def herald(address):
     app = pathlib.Path.home() / "Library" / "Application Support" / "Xeito" / "Xeito.app"
     icon = (HERE / "assets" / "xeito.icns").read_bytes()
     script = HERALD.replace("ADDRESS", address)
-    mark, made = app.parent / "made", hashlib.sha256(script.encode() + icon).hexdigest()
+    mark, made = app.parent / "made", hashlib.sha256(script.encode() + icon + b"2").hexdigest()
     if app.exists() and mark.exists() and mark.read_text(encoding="utf-8") == made:
         return app
     app.parent.mkdir(parents=True, exist_ok=True)
@@ -129,12 +130,13 @@ def herald(address):
     about = app / "Contents" / "Info.plist"
     info = plistlib.loads(about.read_bytes())
     info.pop("CFBundleIconName", None)
-    info.update(CFBundleIdentifier="io.github.soydononega.xeito", CFBundleName="Xeito", CFBundleDisplayName="Xeito", CFBundleIconFile="xeito", LSUIElement=True)
+    info.update(CFBundleIdentifier=HERALD_ID, CFBundleName="Xeito", CFBundleDisplayName="Xeito", CFBundleIconFile="xeito", LSUIElement=True)
     about.write_bytes(plistlib.dumps(info))
     (app / "Contents" / "Resources" / "xeito.icns").write_bytes(icon)
     for old in ("applet.icns", "Assets.car"):
         (app / "Contents" / "Resources" / old).unlink(missing_ok=True)
-    run("codesign", "--force", "--deep", "--sign", "-", str(app))
+    # Known by its name and not by its content: if not, macOS forgets the permission each time that it is made again.
+    run("codesign", "--force", "--deep", "--sign", "-", "--requirements", f'=designated => identifier "{HERALD_ID}"', str(app))
     mark.write_text(made, encoding="utf-8")
     return app
 
@@ -182,6 +184,9 @@ def receiver(inbox, names, origin):
                 if urllib.parse.urlsplit(self.path).path == "/notice":
                     notify(query.get("title", "")[:200], query.get("text", "")[:500], origin, query.get("brief") == "1")
                     return self.reply(200)
+                if urllib.parse.urlsplit(self.path).path == "/settings":
+                    subprocess.run(["open", "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=" + HERALD_ID], capture_output=True, timeout=10, check=True)
+                    return self.reply(200)
                 self.reply(200, keep(inbox, names, query.get("question", ""), query.get("name", ""), data))
             except (ValueError, OSError, subprocess.SubprocessError):
                 self.reply(400)
@@ -191,7 +196,7 @@ def receiver(inbox, names, origin):
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return {"port": server.server_address[1], "token": token}
+    return {"port": server.server_address[1], "token": token, "settings": sys.platform == "darwin"}
 
 
 def running(port):

@@ -224,7 +224,7 @@ export function panel(n, host) {
     const on = !!told()
     const b = button('', 'xeito-clock', async () => {
       shown = ''
-      blocked = false
+      blocked = unseen = false
       if (on) localStorage.removeItem(TOLD)
       else {
         if (typeof Notification !== 'undefined') await Notification.requestPermission().catch(() => {})
@@ -232,6 +232,7 @@ export function panel(n, host) {
           const hello = new Notification(n.v_turn, { body: n.t_notices, tag: 'xeito' })
           setTimeout(() => hello.close(), 3000)
         } else if (!(await host.notify?.(n.v_turn, n.t_notices, true))) { blocked = true; return draw() }
+        unseen = !allowed()
         localStorage.setItem(TOLD, '[]')
         const all = await host.questions().catch(() => [])
         notices(n, all, reach, true) // what is on screen now is not news
@@ -243,6 +244,7 @@ export function panel(n, host) {
     b.classList.toggle('on', on)
     return b
   }
+  let unseen = false // the system took the first notice, but only the person knows whether it shows it
   let blocked = false // the browser does not allow notices
   function reach(path) {
     show(true)
@@ -582,6 +584,12 @@ export function panel(n, host) {
     const head = el('div', 'xeito-head')
     head.append(el('h1', '', turn.length ? n.v_turn : n.t_empty), bell())
     inside.append(head)
+    if (unseen && n.t_unseen && sync?.upload?.settings) {
+      const note = el('div', 'xeito-undo')
+      note.append(el('span', '', n.t_unseen), button(n.b_settings, '', () => host.settings()), button(n.b_dismiss, 'link', () => { unseen = false; shown = ''; draw() }))
+      note.firstChild.style.flex = 1
+      inside.append(note)
+    }
     if (blocked) inside.append(el('p', 'xeito-red', n.t_nonotices))
     inside.append(
       section('turn', n.v_pending ?? n.s_pending, turn.map(q => { const c = card(q); c.dataset.path = q.path; return c })),

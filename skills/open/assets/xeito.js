@@ -25,6 +25,7 @@ const { page, tab, style, draw, show } = panel(n, {
   },
   // The browser may not allow notices, and some have no setting for it: then open.py gives them.
   notify: (title, text, brief) => send('notice', { title, text, brief: brief ? 1 : 0 }, '').then(r => r.ok, () => false),
+  settings: () => send('settings', {}, '').catch(() => {}),
   async attach(path, file) {
     const saved = await send('', { question: path.slice(vault.length + 1), name: file.name }, file)
     if (!saved.ok) throw new Error(n.t_unsaved)
