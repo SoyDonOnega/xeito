@@ -502,12 +502,16 @@ class Attach(unittest.TestCase):
         self.assertEqual((self.inbox / "Attachments/One/b.txt").read_bytes(), b"hi")
 
     def test_a_notice_never_runs_its_text(self):
-        with unittest.mock.patch.object(opener.subprocess, "run") as run:
-            opener.notify('-e "x"', '" & do shell script "touch x')
-        command, given = run.call_args.args[0], run.call_args.kwargs["input"] or ""
-        self.assertEqual(command[-2:], ['-e "x"', '" & do shell script "touch x'])
-        self.assertIn(command[-3], ("-", "--"))
-        self.assertNotIn("touch", given)
+        title, text = '-e "x"', '" & do shell script "touch x'
+        for system in ("darwin", "linux"):
+            with self.subTest(system), unittest.mock.patch.object(opener.sys, "platform", system), unittest.mock.patch.object(opener, "herald", return_value="Xeito.app") as herald, unittest.mock.patch.object(opener.subprocess, "run") as run:
+                opener.notify(title, text, "http://127.0.0.1:1")
+                command = run.call_args.args[0]
+                if system == "darwin":
+                    herald.assert_called_once_with("http://127.0.0.1:1")
+                    self.assertEqual(command[-5:], ["--env", "XEITO_TITLE=" + title, "--env", "XEITO_TEXT=" + text, "Xeito.app"])
+                else:
+                    self.assertEqual(command[-3:], ["--", title, text])
 
 
 @unittest.skipUnless(shutil.which("node") and hasattr(signal, "SIGKILL"), "needs node and signals")

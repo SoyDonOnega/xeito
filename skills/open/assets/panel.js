@@ -172,6 +172,7 @@ export function panel(n, host) {
   .xeito button.link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .xeito button.xeito-clock { display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; padding: 0; border: 0; border-radius: 6px; color: var(--sub); }
   .xeito button.xeito-clock:hover, .xeito button.xeito-clock[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+  .xeito button.xeito-clock.on { color: var(--ink); } .xeito-head .xeito-clock svg { width: 18px; height: 18px; }
   .xeito-clock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .xeito-keys { margin-left: 8px; opacity: .55; font-weight: 500; }
   .xeito-hid { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -221,7 +222,7 @@ export function panel(n, host) {
   function bell() {
     if (!n.b_notices) return ''
     const on = !!told()
-    const b = button(on ? n.b_noticed : n.b_notices, 'link', async () => {
+    const b = button('', 'xeito-clock', async () => {
       shown = ''
       blocked = false
       if (on) localStorage.removeItem(TOLD)
@@ -235,7 +236,9 @@ export function panel(n, host) {
       }
       draw()
     })
-    b.setAttribute('aria-pressed', on)
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>${on ? '' : '<path d="M3 3l18 18"/>'}</svg>`
+    b.append(el('span', 'xeito-hid', on ? n.b_noticed : n.b_notices))
+    b.classList.toggle('on', on)
     return b
   }
   let blocked = false // the browser does not allow notices

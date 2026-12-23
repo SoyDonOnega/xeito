@@ -4,11 +4,13 @@
   open.py [--inbox <folder>] [--naveta <folder>]
 """
 import argparse
+import hashlib
 import hmac
 import http.server
 import json
 import os
 import pathlib
+import plistlib
 import re
 import secrets
 import shutil
@@ -80,14 +82,61 @@ def keep(inbox, names, question, name, data):
     return path.relative_to(inbox).as_posix()
 
 
-def notify(title, text):
-    """A notice from the system. The texts go apart from the script: an agent wrote them."""
+# The texts of a notice come from the environment and never go inside the script: an agent wrote them.
+# Without them, somebody pressed a notice: open the inbox.
+HERALD = """on go()
+	set theText to do shell script "printf %s \\"$XEITO_TEXT\\""
+	if theText is "" then
+		open location "ADDRESS"
+	else
+		display notification theText with title (do shell script "printf %s \\"$XEITO_TITLE\\"")
+		delay 3
+	end if
+end go
+on run
+	go()
+end run
+on reopen
+	open location "ADDRESS"
+end reopen
+"""
+
+
+def herald(address):
+    """macOS shows a notice with the name and the icon of the program that gives it, so this makes a small one, on this computer."""
+    app = pathlib.Path.home() / "Library" / "Application Support" / "Xeito" / "Xeito.app"
+    icon = (HERE / "assets" / "xeito.icns").read_bytes()
+    script = HERALD.replace("ADDRESS", address)
+    mark, made = app.parent / "made", hashlib.sha256(script.encode() + icon).hexdigest()
+    if app.exists() and mark.exists() and mark.read_text(encoding="utf-8") == made:
+        return app
+    app.parent.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(app, ignore_errors=True)
+
+    def run(*command):
+        subprocess.run(command, capture_output=True, timeout=60, check=True)
+
+    run("osacompile", "-o", str(app), "-e", script)
+    about = app / "Contents" / "Info.plist"
+    info = plistlib.loads(about.read_bytes())
+    info.pop("CFBundleIconName", None)
+    info.update(CFBundleIdentifier="io.github.soydononega.xeito", CFBundleName="Xeito", CFBundleDisplayName="Xeito", CFBundleIconFile="xeito", LSUIElement=True)
+    about.write_bytes(plistlib.dumps(info))
+    (app / "Contents" / "Resources" / "xeito.icns").write_bytes(icon)
+    for old in ("applet.icns", "Assets.car"):
+        (app / "Contents" / "Resources" / old).unlink(missing_ok=True)
+    run("codesign", "--force", "--deep", "--sign", "-", str(app))
+    mark.write_text(made, encoding="utf-8")
+    return app
+
+
+def notify(title, text, address):
+    """A notice from the system."""
     if sys.platform == "darwin":
-        script = "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run"
-        command, given = ["osascript", "-", title, text], script
+        command = ["open", "-n", "-g", "--env", "XEITO_TITLE=" + title, "--env", "XEITO_TEXT=" + (text or " "), str(herald(address))]
     else:
-        command, given = ["notify-send", "--app-name=Xeito", "--", title, text], None
-    subprocess.run(command, input=given, text=True, encoding="utf-8", capture_output=True, timeout=10, check=True)
+        command = ["notify-send", "--app-name=Xeito", "--icon=" + str(HERE / "assets" / "xeito.svg"), "--", title, text]
+    subprocess.run(command, capture_output=True, timeout=10, check=True)
 
 
 def receiver(inbox, names, origin):
@@ -122,7 +171,7 @@ def receiver(inbox, names, origin):
                 return self.reply(400)
             try:
                 if urllib.parse.urlsplit(self.path).path == "/notice":
-                    notify(query.get("title", "")[:200], query.get("text", "")[:500])
+                    notify(query.get("title", "")[:200], query.get("text", "")[:500], origin)
                     return self.reply(200)
                 self.reply(200, keep(inbox, names, query.get("question", ""), query.get("name", ""), data))
             except (ValueError, OSError, subprocess.SubprocessError):

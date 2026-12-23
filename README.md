@@ -30,7 +30,7 @@ In Naveta, in Obsidian or in both. The questions are Markdown files in a private
 
 Naveta and Obsidian send your answer while they are open. In both, an octopus at the top right shows how many questions wait or have stopped, and takes you to them from any note. Cmd+Enter (Ctrl+Enter) sends the answer you are writing. You can attach files to it, up to 25 MB each.
 
-Press **Turn on notices** in one of the two and the system tells you, once, when a question stops a whole project or an answer gets stuck. Nothing else sends a notice. When a project has finished, it proposes closing itself with one more question, and only your answer closes it.
+Press the bell at the top in one of the two and the system tells you, once, when a question stops a whole project or an answer gets stuck. Nothing else sends a notice. When a project has finished, it proposes closing itself with one more question, and only your answer closes it.
 
 ## Snooze
 
