@@ -57,7 +57,23 @@ The person answers, the project moves and, when it needs another decision, it as
 3. Look for open decisions in the card and the plan, and for rows in "{{s_picked}}" that promised another question. If the person has to decide and there is no row, create it in "{{s_pending}}" with a recommendation.
 4. Move step by step, each one finished and checked. First finish what was started and nobody has. Then take the next step of the plan. Between steps, write the time again in "{{step}}", so that no other session takes it as abandoned, and read the inbox and apply what is there. Skip what another session has, a branch in use and anything that waits for an unanswered row.
 5. If a step needs the person, leave it prepared, create the row right then and go on with another. Stop only when everything left waits for the person or for something outside.
-6. Update the plan, "Handoff" and "{{c_next}}", and change "under way" to "done". If no step is possible, write "no steps" and what it waits for.
+6. Update the plan, "Handoff" and "{{c_next}}", and change "under way" to "done". If no step is possible, write "no steps", since when and what it waits for, and look at "Propose closing the project".
+
+## Propose closing the project
+
+A project that has finished should not stay open. Propose closing it when one of these is true:
+
+- The plan is done and checked, and nothing is waiting: no open rows, no pull requests and nothing in the queue.
+- What it was for no longer makes sense, or another project already does it.
+- For 14 days there has been no possible step and it waits for nobody.
+
+1. Create a row in "{{s_pending}}": "Shall I close the project …?". In "{{p_rec}}", which of the reasons it is. In the text, what was delivered, with links, what is left undone and what stops when it closes. One row, and only if there is not one already.
+2. Until the answer arrives, the project stays open.
+3. If the person agrees, write in the card one last summary and what somebody would need to go on with it. Set "{{c_stage}}" to "{{c_closed}}". Turn off the schedule of the task "{{task}}" but do not delete it. If you cannot, say so in "{{p_result}}", with the link to the page where it is turned off.
+4. Closing deletes nothing: not the repository, the branches, the files or the conversation. If something should be deleted, that is another row.
+5. If the answer is no, put what is missing in the plan and note the date in "Handoff". Do not propose it again unless something new has happened.
+
+A closed project does nothing. It opens again only if the person asks for it in its conversation: set "{{c_active}}" and turn the task on.
 
 ## What waits outside the inbox
 

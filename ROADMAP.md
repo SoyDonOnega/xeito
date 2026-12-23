@@ -1,6 +1,6 @@
 # Roadmap
 
-What is left to do in Xeito, in order. Updated on 2026-12-23, at version 0.2.1. No dates: each item is done when its last line is true.
+What is left to do in Xeito, in order. Updated on 2026-12-23, at version 0.3.0. No dates: each item is done when its last line is true.
 
 ## The bet
 
@@ -8,7 +8,7 @@ Xeito is the proof that every project is alive, not a prettier list of questions
 
 ## Today
 
-You can answer, approve, attach files and snooze, with the same page in Naveta and in Obsidian. An answer starts its project in about a minute, while one of the two is open. If nobody picks it up, the call is tried again and the octopus counts it. The sync refuses files that run code or give orders, and a clash delays only its own question. Merging a pull request is done by your computer when you agree, so it needs no permission card. A run checks that the text has not changed since your answer, and writes what it is about to do before anything that cannot be undone. It has been tested with a trial project, not with a real one.
+You can answer, approve, attach files and snooze, with the same page in Naveta and in Obsidian. An answer starts its project in about a minute, while one of the two is open. If nobody picks it up, the call is tried again and the octopus counts it. The sync refuses files that run code or give orders, and a clash delays only its own question. Merging a pull request is done by your computer when you agree, so it needs no permission card. A run checks that the text has not changed since your answer, and writes what it is about to do before anything that cannot be undone. The system tells you when a question stops a project or an answer gets stuck, if you turn it on. A project that has finished proposes closing itself. It has been tested with a trial project, not with a real one.
 
 ## Now
 
@@ -19,7 +19,7 @@ You can answer, approve, attach files and snooze, with the same page in Naveta a
 
 1. **The health of each project, in the page.** Working, waiting for you, idle or broken, with its last sign of life. Today only an answer that has stopped shows, not a project that is turned off and has none.
    Done when a scheduled task that is turned off shows in red and counts.
-2. **Better questions.** The options are buttons. Links can be opened: today they are plain text, so "Accept the card" gives you a link that you cannot click. A question with a mistake shows as broken instead of getting lost.
+2. **Better questions.** The options are buttons. A question with a mistake shows as broken instead of getting lost.
    Done when a question with three options is answered with one click, and one without a status can be seen in both apps.
 3. **Many answers without the mouse, with undo.** Next question, agree, answer and snooze from the keyboard. Every answer can be undone for a few seconds, as snooze can.
    Done when ten questions are cleared with the keyboard alone, and an approval that was undone never leaves the computer.
@@ -28,8 +28,8 @@ You can answer, approve, attach files and snooze, with the same page in Naveta a
 
 ## Later
 
-1. **A notice from the system,** only when a question blocks a whole project or a project is broken.
-   Done when it arrives once, within a minute, with Naveta or Obsidian open.
+1. **Notices of a project that is turned off.** Today they cover questions that stop a project and answers that get stuck. It needs the health of each project first.
+   Done when turning off a task sends one notice within a day.
 2. **Obsidian on the phone.** The plugin needs git on a computer today. On the phone it would use the GitHub API.
    Done when an answer from the phone starts its project with the computer asleep.
 3. **No runs with nothing to do.** Each project starts once a day even if there is no work.

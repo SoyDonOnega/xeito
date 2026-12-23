@@ -30,6 +30,8 @@ En Naveta, en Obsidian o en las dos. Las preguntas son archivos Markdown de un r
 
 Naveta y Obsidian envían tu respuesta mientras están abiertos. En las dos, el pulpo de arriba a la derecha enseña cuántas preguntas te esperan o se han parado, y te lleva a ellas desde cualquier nota. Cmd+Intro (Ctrl+Intro) envía la respuesta que estás escribiendo. Puedes adjuntarle archivos, de hasta 25 MB cada uno.
 
+Pulsa **Activar avisos** en una de las dos y el sistema te avisa, una vez, cuando una pregunta para un proyecto entero o una respuesta se atasca. Nada más manda avisos. Cuando un proyecto ha terminado, propone cerrarse con una pregunta más, y solo tu respuesta lo cierra.
+
 ## Posponer
 
 ¿Ahora no? Pospón la pregunta y sale de la lista y del número hasta su hora: en 3 horas, mañana a las 9:00, el lunes a las 9:00 o en la fecha que elijas. Funciona como los hilos de T3 Code:

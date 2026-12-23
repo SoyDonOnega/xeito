@@ -29,6 +29,7 @@ class Turn extends ItemView {
         await app.vault.createBinary(to, await file.arrayBuffer())
         return to
       },
+      reach: () => this.plugin.reveal(),
       open: path => app.workspace.openLinkText(path, '', 'tab'),
       // The part that syncs lives in this same window, so it cannot be closed: only slow.
       status: async () => ({ ...this.plugin.status, at: Date.now() }),
@@ -96,6 +97,8 @@ module.exports = class Xeito extends Plugin {
     if (!all) return
     const waiting = all.filter(q => waits(this.names, q) || stuck(this.names, q)).length
     this.button.count(waiting)
+    // Also with the tab closed.
+    notices(this.names, all, () => this.reveal(), document.hasFocus() && this.app.workspace.getActiveViewOfType(Turn))
   }
   async reveal() {
     const { workspace } = this.app

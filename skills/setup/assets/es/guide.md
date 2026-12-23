@@ -57,7 +57,23 @@ La persona contesta, el proyecto avanza y, cuando necesita otra decisión, la pr
 3. Busca decisiones abiertas en la ficha y en el plan, y filas en «{{s_picked}}» que prometían otra pregunta. Lo que decida la persona y no tenga fila, créalo en «{{s_pending}}», con recomendación.
 4. Avanza paso a paso, cada uno terminado y comprobado. Primero acaba lo empezado que no lleve nadie. Después, el siguiente paso del plan. Entre pasos, pon otra vez la hora en «{{step}}», para que ninguna sesión lo dé por abandonado, y lee la bandeja y aplica lo que haya. Sáltate lo que tenga otra sesión, una rama en uso o lo que espere una fila sin contestar.
 5. Si un paso necesita a la persona, déjalo preparado, crea la fila en ese momento y sigue con otro. Para solo cuando todo lo que quede espere a la persona o a algo de fuera.
-6. Actualiza el plan, el «Relevo» y «{{c_next}}», y cambia «en marcha» por «hecho». Si no queda ningún paso posible, escribe «sin pasos» y qué se espera.
+6. Actualiza el plan, el «Relevo» y «{{c_next}}», y cambia «en marcha» por «hecho». Si no queda ningún paso posible, escribe «sin pasos», desde cuándo y qué se espera, y mira «Proponer el cierre del proyecto».
+
+## Proponer el cierre del proyecto
+
+Un proyecto terminado no debe seguir abierto. Propón cerrarlo cuando se cumpla una de estas cosas:
+
+- El plan está hecho y comprobado, y no espera nada: ni filas abiertas, ni PR, ni nada en la cola.
+- Aquello para lo que servía ya no tiene sentido, o ya lo hace otro proyecto.
+- Lleva 14 días sin ningún paso posible y no espera a nadie.
+
+1. Crea una fila en «{{s_pending}}»: «¿Cierro el proyecto …?». En «{{p_rec}}», cuál de los motivos es. En el texto, qué se ha entregado, con enlaces, qué queda sin hacer y qué deja de funcionar al cerrarlo. Una sola fila, y solo si no hay ya una.
+2. Hasta que llegue la respuesta, el proyecto sigue abierto.
+3. Si la persona está de acuerdo, escribe en la ficha un último resumen y lo que haría falta para retomarlo. Pasa «{{c_stage}}» a «{{c_closed}}». Apaga el horario de la tarea «{{task}}», pero no la borres. Si no puedes, dilo en «{{p_result}}», con el enlace a la página donde se apaga.
+4. Cerrar no borra nada: ni el repositorio, ni las ramas, ni los archivos, ni la conversación. Si conviene borrar algo, es otra fila.
+5. Si la respuesta es no, pon en el plan lo que falta y apunta la fecha en «Relevo». No lo propongas otra vez si no ha pasado algo nuevo.
+
+Un proyecto cerrado no hace nada. Solo se vuelve a abrir si la persona lo pide en su conversación: pásalo a «{{c_active}}» y enciende la tarea.
 
 ## Lo que espera fuera de la bandeja
 

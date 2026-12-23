@@ -72,6 +72,26 @@ const wakesAt = (n, q) => (n.p_until && +new Date(q[n.p_until] || NaN)) || 0
 export const stuck = (n, q) => ![n.s_pending, n.s_applied].includes(q[n.p_status]) && Date.now() - q.mtime > (q[n.p_status] === n.s_picked ? 240 : 30) * 60000
 export const waits = (n, q) => q[n.p_status] === n.s_pending && wakesAt(n, q) <= Date.now()
 
+const projectOf = (n, q) => (q[n.p_project] ?? '').replace(/^\[\[|\]\]$/g, '').split('|')[0].split('/').pop()
+
+// A notice from the system, once, for what stops a project: a question that blocks all of it or an answer that nobody moves.
+// Off until the person turns it on, in each app. The list holds what was already said.
+const TOLD = 'xeito-told'
+const told = () => { try { return JSON.parse(localStorage.getItem(TOLD)) } catch { return null } }
+export function notices(n, all, open, quiet) {
+  const before = told()
+  if (!before) return
+  const now = all.flatMap(q => (waits(n, q) && q[n.p_blocks] === 'true' ? [[`${q.path} ${q[n.p_until] ?? ''}`, q, n.u_blocks.replace(/^\d · /, '')]] : stuck(n, q) ? [[q.path + ' stuck', q, n.t_stuck]] : []))
+  const keys = now.map(([key]) => key)
+  if (JSON.stringify(keys) !== JSON.stringify(before)) localStorage.setItem(TOLD, JSON.stringify(keys))
+  if (quiet) return
+  for (const [key, q, why] of now) {
+    if (before.includes(key)) continue
+    const notice = new Notification(`${projectOf(n, q)} · ${why}`, { body: (q[n.p_question] ?? '').replace(LINK, (all, name) => name ?? all), tag: key })
+    notice.onclick = () => { window.focus(); open(q.path); notice.close() }
+  }
+}
+
 export function panel(n, host) {
   const day = d => new Date(d + 'T00:00:00')
   function urgency(q) {
@@ -81,7 +101,7 @@ export function panel(n, host) {
     return left < 0 ? [1, n.u_overdue, 'red'] : left <= 3 ? [2, n.u_soon, 'orange'] : [3, n.u_time, '']
   }
   const plain = s => (s ?? '').replace(/^\d · /, '')
-  const project = q => (q[n.p_project] ?? '').replace(/^\[\[|\]\]$/g, '').split('|')[0].split('/').pop()
+  const project = q => projectOf(n, q)
 
   // What the person saw is what they approve: any change since then stops the answer.
   const seen = q => JSON.stringify([n.p_question, n.p_project, n.p_rec, n.p_risk, n.p_action].map(k => q[k] ?? ''))
@@ -125,7 +145,8 @@ export function panel(n, host) {
   .xeito { position: absolute; inset: 0; z-index: 8; overflow-y: auto; background: var(--bg, #0A0A0A); color: var(--ink); font: 15px/1.5 var(--sans); }
   .xeito[hidden] { display: none; }
   .xeito-in { max-width: 760px; margin: 0 auto; padding: 88px 32px 96px; }
-  .xeito h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 24px; text-wrap: balance; }
+  .xeito-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  .xeito h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
   .xeito a { color: inherit; text-underline-offset: 3px; }
   .xeito article { position: relative; border-top: 1px solid var(--line); padding: 20px 0 24px; }
   .xeito h3 { font-size: 19px; line-height: 1.35; margin: 6px 0 8px; font-weight: 600; text-wrap: pretty; }
@@ -191,6 +212,31 @@ export function panel(n, host) {
   function dismiss(a) {
     dismissed = [...dismissed, a.at].slice(-50)
     try { localStorage.setItem(GONE, JSON.stringify(dismissed)) } catch {}
+  }
+
+  // The switch of the notices. Turning it on sends one, so that the person sees whether they arrive.
+  function bell() {
+    if (!n.b_notices || typeof Notification === 'undefined') return ''
+    const on = !!told()
+    const b = button(on ? n.b_noticed : n.b_notices, 'link', async () => {
+      shown = ''
+      blocked = false
+      if (on) localStorage.removeItem(TOLD)
+      else if ((await Notification.requestPermission()) === 'granted') {
+        localStorage.setItem(TOLD, '[]')
+        const all = await host.questions().catch(() => [])
+        notices(n, all, reach, true) // what is on screen now is not news
+        new Notification(n.v_turn, { body: n.t_notices, tag: 'xeito' })
+      } else blocked = true
+      draw()
+    })
+    b.setAttribute('aria-pressed', on)
+    return b
+  }
+  let blocked = false // the browser does not allow notices
+  function reach(path) {
+    show(true)
+    setTimeout(() => [...page.querySelectorAll('article')].find(a => a.dataset.path === path)?.scrollIntoView({ block: 'center' }), 300)
   }
 
   function label() {
@@ -488,6 +534,7 @@ export function panel(n, host) {
       host.status().catch(() => null),
     ])
     if (!all || busy || mine !== asked) return // a newer reading is on its way
+    notices(n, all, host.reach ?? reach, !page.hidden && document.hasFocus())
     const snoozed = all.filter(q => q[n.p_status] === n.s_pending && !waits(n, q)).sort((a, b) => wakes(a) - wakes(b))
     const turn = all.filter(q => waits(n, q)).sort((a, b) => urgency(a)[0] - urgency(b)[0] || (a[n.p_due] || '9').localeCompare(b[n.p_due] || '9') || a.path.localeCompare(b.path))
     const done = all.filter(q => q[n.p_status] === n.s_applied).sort((a, b) => b.mtime - a.mtime)
@@ -522,7 +569,10 @@ export function panel(n, host) {
       note.append(el('span', '', `${n.t_snoozed} · ${at}`), button(n.b_undo, '', () => change(q, was)))
       inside.append(note)
     }
-    inside.append(el('h1', '', turn.length ? n.v_turn : n.t_empty))
+    const head = el('div', 'xeito-head')
+    head.append(el('h1', '', turn.length ? n.v_turn : n.t_empty), bell())
+    inside.append(head)
+    if (blocked) inside.append(el('p', 'xeito-red', n.t_nonotices))
     inside.append(
       section('turn', n.v_pending ?? n.s_pending, turn.map(q => { const c = card(q); c.dataset.path = q.path; return c })),
       section('way', n.v_way, way.map(q => row(q))),
