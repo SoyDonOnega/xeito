@@ -1,0 +1,35 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    # A pull request from this repository was already tested by its push.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: xeito
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: SoyDonOnega/naveta
+          path: naveta
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: naveta/package-lock.json
+      - run: python3 xeito/tests/all.py
+      - run: npm ci && npm run build
+        working-directory: naveta
+      - run: npx playwright install --with-deps chromium
+        working-directory: naveta
+      - run: node xeito/tests/page.mjs naveta
