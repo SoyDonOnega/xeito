@@ -79,7 +79,7 @@ Then, in Claude Code:
 /xeito:setup
 ```
 
-Claude asks which screens you want and your projects, and creates everything in your private repository. It then guides you through the connection of each project: a permission and a message that you paste in the project, so that Claude creates its scheduled task, and the token of that task, which you save as a GitHub secret. At the end it tests that an answer arrives. Start with one project.
+Claude asks which screens you want, your projects and the language of your inbox (English, or any other you prefer), and creates everything in your private repository. It then guides you through the connection of each project: a permission and a message that you paste in the project, so that Claude creates its scheduled task, and the token of that task, which you save as a GitHub secret. At the end it tests that an answer arrives. Start with one project.
 
 | Command | What it does |
 |---|---|
@@ -103,7 +103,9 @@ Read [SECURITY.md](SECURITY.md) before you share the inbox with anyone.
 
 ## Change it
 
-Every visible name is in `skills/setup/assets/names.json`. The texts are in `skills/setup/assets/texts`. Edit them before you run the setup.
+Xeito comes in English. Your inbox can be in any language: say which one in the setup and Claude translates the names and the texts. They stay in your own repository, in `.github/xeito/language`, so an update keeps them. You can change the wording there too.
+
+The names of the properties, statuses and folders are inside your notes, so choose them before you start.
 
 ## What comes next
 

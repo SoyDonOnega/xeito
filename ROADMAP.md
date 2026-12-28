@@ -1,6 +1,6 @@
 # Roadmap and handoff
 
-Everything that somebody needs to go on with Xeito from zero: what it is, how it is built, what is proven, what is missing and what to do next. Checked against the code on 2026-12-28, at version 0.4.4.
+Everything that somebody needs to go on with Xeito from zero: what it is, how it is built, what is proven, what is missing and what to do next. Checked against the code on 2026-12-28, at version 0.4.5.
 
 ## Start here
 
@@ -34,8 +34,8 @@ A Claude Code plugin with two skills. `/xeito:setup` creates the inbox and conne
 | `skills/open/assets/sync.js` | Commits, checks what comes from GitHub, joins and pushes. Also merges pull requests with `gh` |
 | `skills/open/assets/xeito.js`, `obsidian.js` | What each screen gives to the page: files, notices, opening a note |
 | `skills/open/scripts/open.py` | Starts Naveta, runs the sync, receives attached files and shows the notices of the system |
-| `skills/setup/scripts/files.py` | `init`, `add`, `connect`, `texts` and `obsidian`: creates and updates everything in the inbox |
-| `skills/setup/assets/names.json` | Every visible name. The names are also the names of the properties |
+| `skills/setup/scripts/files.py` | `language`, `init`, `add`, `connect`, `texts` and `obsidian`: creates and updates everything in the inbox |
+| `skills/setup/assets/names.json` | Every visible name, in English. An inbox in another language has its own in `.github/xeito/language`. The names are also the names of the properties |
 | `skills/setup/assets/texts` | The guide for the agents, the card and the texts that the person pastes |
 | `skills/setup/assets/files` | The question template, the table, the workflow and `fire.py` |
 | `skills/setup/references` | Connect, update, remove and troubleshooting |
@@ -145,7 +145,7 @@ In order. No dates: each item is done when its last line is true.
 - **Agents or rules that approve for you.** Only the person answers.
 - **Undoing an answer, or answering many from the keyboard.** The answer leaves at once and the project starts.
 - **A chat inside the inbox.** One question, one answer.
-- **Snooze times of your own, search in what is done and more languages.** They add controls, not trust.
+- **Snooze times of your own and search in what is done.** They add controls, not trust.
 
 ## Work on it
 
@@ -173,7 +173,8 @@ To try a change by hand, use an inbox made for it: `git init` in an empty folder
 
 - **An open screen pushes every change in the inbox within seconds.** Close it before you run `files.py` there.
 - **`open.py` runs from the installed plugin,** not from your clone. Check that both are the same version.
-- **An inbox in Spanish, from before 0.4.4, cannot be updated.** It opens and takes answers, because its names are in its own `xeito.json`.
+- **Only English comes with Xeito.** A translation lives in the inbox of each person. A new name or text shows in English there until the update translates it.
+- **An inbox in Spanish from before 0.4.4 needs its translation before an update.** See `skills/setup/references/update.md`. Until then it opens and takes answers.
 - **A name with quotes, apostrophes or backslashes breaks the table** of `names.json`. The tests look for it.
 - **In Obsidian, `aria-label` shows as a floating sign.** Use hidden text (`xeito-hid`).
 - **On a Mac, a notice that was delivered may not have been shown.** The setting is in System Settings, Notifications, Xeito. `/usr/bin/log show` on `usernoted` says which of the two.
