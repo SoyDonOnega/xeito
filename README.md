@@ -4,7 +4,7 @@
 
 > **Beta.** It works and it is tested with a trial project, but it is new. Do not connect a project that can send messages, spend money or delete yet. [Why](SECURITY.md).
 
-▶ [Watch the 67-second tour](docs/xeito.mp4)
+▶ The 67-second tour. It starts muted: turn the sound on in the player.
 
 *Xeito* (say *SHAY-toh*) is Galician for a way of doing things, a knack.
 
