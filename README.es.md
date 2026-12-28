@@ -112,7 +112,7 @@ Está en [ROADMAP.md](ROADMAP.md), en inglés. También tiene lo que hace falta 
 ## Desarrollar
 
 ```
-python3 -m unittest discover tests
+python3 tests/all.py
 claude plugin validate .
 node tests/page.mjs <carpeta de Naveta>
 ```

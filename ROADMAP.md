@@ -65,7 +65,7 @@ There is no build. `open.py` copies `notes.js` and `panel.js` to `custom/` in Na
 
 ## What is proven
 
-"Tests" run on every machine with the commands below. "Agent" is a real Claude agent. The rest was done by hand.
+"Tests" run on every push, on Linux and on a Mac (`.github/workflows/tests.yml`), and on every machine with the commands below. "Agent" is a real Claude agent. The rest was done by hand.
 
 | What | Proof | When |
 |---|---|---|
@@ -89,7 +89,7 @@ There is no build. `open.py` copies `notes.js` and `panel.js` to `custom/` in Na
 - The merge button with a real merge queue.
 - In Obsidian, everything since 0.2.0: links, merge button, notices, projects and options. It is only known that the plugin loads.
 - That pressing a notice opens the inbox.
-- Linux. Windows is not supported.
+- Notices and daily use on Linux. The tests pass there. Windows is not supported.
 - That the permission text avoids every card in a project connected from zero.
 
 ### Known gaps
@@ -100,7 +100,7 @@ There is no build. `open.py` copies `notes.js` and `panel.js` to `custom/` in Na
 - **Two runs at once are possible.** There is no lock, only "Taken by" and a second reading.
 - **The guide is instructions, not a barrier.** See [SECURITY.md](SECURITY.md).
 - **The API that starts a task is experimental.** If it changes, look at the headers in `fire.py` first.
-- **The tests do not run by themselves.** This repository has no workflow.
+- **The tests use the latest Naveta.** A change there can turn a push red here.
 
 ## To do
 
@@ -108,11 +108,9 @@ In order. No dates: each item is done when its last line is true.
 
 ### Now
 
-1. **Run the tests on every push.** A workflow with `unittest` on Linux and on a Mac. `tests/page.mjs` too, with a clone of Naveta. It is also the first proof on Linux.
-   Done when a push that breaks something turns red.
-2. **Look at all of it in Obsidian.** Answer, press an option, open a link, merge, turn the notices on and look at the projects.
+1. **Look at all of it in Obsidian.** Answer, press an option, open a link, merge, turn the notices on and look at the projects.
    Done when each line of "Not proven yet" about Obsidian has its proof or its fix.
-3. **One real project for a week.** Start with one that cannot send messages, spend or delete. Connect it with `/xeito:setup add`. The daily sign and the first question with options come with it.
+2. **One real project for a week.** Start with one that cannot send messages, spend or delete. Connect it with `/xeito:setup add`. The daily sign and the first question with options come with it.
    Done when seven days go by with no answer lost, repeated or repaired by hand.
 
 ### Next
@@ -152,12 +150,14 @@ In order. No dates: each item is done when its last line is true.
 ## Work on it
 
 ```
-python3 -m unittest discover tests
+python3 tests/all.py
 claude plugin validate .
 node tests/page.mjs <folder of Naveta>
 ```
 
 The last one needs [Naveta](https://github.com/SoyDonOnega/naveta) with `npm install` and Playwright's Chromium (`npx playwright install chromium`). It works on a copy and touches no inbox that is in use.
+
+`tests/all.py` runs `tests/test_kit.py` in parts, several at once. For one test: `cd tests && python3 -m unittest test_kit.Sync`. GitHub runs the first and the last command, and there a skipped test is a failure. The second one is only run by hand.
 
 To try a change by hand, use an inbox made for it: `git init` in an empty folder, `files.py init` and `files.py add`. To try the guide, run `claude -p` there with the text of the task that `files.py texts` prints.
 
