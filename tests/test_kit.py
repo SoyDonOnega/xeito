@@ -184,14 +184,50 @@ class Files(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8").replace("Snoozed until:", 'Snoozed until: "2030-01-01T09:00:00"'), encoding="utf-8")
         self.assertEqual(self.answered(before, self.commit()), [])
 
-    def test_an_old_inbox_in_spanish_is_left_as_it_is(self):
-        files.save(self.root, {**self.config, "lang": "es"})
+    def translated(self, **names):
+        """A new inbox with some names and the card in another language."""
+        folder = self.root / "other"
+        folder.mkdir()
+        files.language(folder)
+        own = folder / files.LANGUAGE
+        (own / "names.json").write_text(json.dumps({"p_project": "Proxecto", "s_pending": "Agardando", "f_projects": "Proxectos", "t_lang": "gl", **names}), encoding="utf-8")
+        (own / "card.md").write_text((own / "card.md").read_text(encoding="utf-8") + "\nOla.\n", encoding="utf-8")
+        return folder
+
+    def test_an_inbox_can_be_in_any_language(self):
+        folder = self.translated()
+        for _ in range(2):  # an update keeps it
+            files.init(folder, "me/inbox")
+            files.add(folder, "Tenda")
+            names = files.read(folder)["names"]
+            self.assertEqual((names["p_project"], names["t_lang"], names["p_answer"]), ("Proxecto", "gl", "Answer"))
+        self.assertIn("Ola.", (folder / "Proxectos/Tenda.md").read_text(encoding="utf-8"))
+        question = (folder / "Templates/Question.md").read_text(encoding="utf-8")
+        self.assertIn("Proxecto:", question)
+        self.assertIn('Status: "Agardando"', question)
+
+    def test_a_bad_translation_stops_before_it_writes(self):
+        folder = self.translated()
+        own = folder / files.LANGUAGE
+        good = (own / "names.json").read_text(encoding="utf-8")
+        for bad in ({"p_rec": "It's"}, {"p_rec": ""}, {"f_projects": "../out"}, {"s_agreed": "Same", "s_answered": "Same"}):
+            (own / "names.json").write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "names.json"):
+                files.init(folder, "me/inbox")
+        (own / "names.json").write_text(good, encoding="utf-8")
+        (own / "guide.md").write_text("{{other}}", encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "guide.md"):
+            files.init(folder, "me/inbox")
+        self.assertFalse((folder / "xeito.json").exists())
+
+    def test_the_names_of_an_inbox_in_use_do_not_change(self):
+        files.save(self.root, {**self.config, "names": {**self.config["names"], "p_project": "Proyecto"}})
         before = self.commit()
         for change in (lambda: files.init(self.root, "me/inbox"), lambda: files.add(self.root, "Web"), lambda: files.texts(self.root, "Shop", "UTC")):
-            with self.assertRaisesRegex(SystemExit, "Spanish"):
+            with self.assertRaisesRegex(SystemExit, "Proyecto -> Project"):
                 change()
-        self.assertEqual(self.git("status", "--porcelain"), "")
-        self.assertEqual(self.commit() and self.git("diff", before, "HEAD"), "")
+        self.commit()
+        self.assertEqual(self.git("diff", before, "HEAD"), "")
 
     def test_init_asks_for_the_clone_first(self):
         with self.assertRaisesRegex(SystemExit, "clone"):
