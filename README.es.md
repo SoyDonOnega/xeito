@@ -6,6 +6,8 @@
 
 ▶ El vídeo de 67 segundos, en inglés. Empieza sin sonido: actívalo en el reproductor.
 
+https://github.com/user-attachments/assets/d6dfb492-4257-4ced-8be1-8802a9b98ba3
+
 *Xeito* (se dice «sheito») es «manera» o «maña» en gallego.
 
 Una sola bandeja para las preguntas de todos tus proyectos de Claude Code, en Naveta u Obsidian. El agente pregunta y recomienda. Tú contestas ahí y la respuesta llega sola al proyecto que toca.

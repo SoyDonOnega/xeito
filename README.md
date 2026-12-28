@@ -6,6 +6,8 @@
 
 ▶ The 67-second tour. It starts muted: turn the sound on in the player.
 
+https://github.com/user-attachments/assets/d6dfb492-4257-4ced-8be1-8802a9b98ba3
+
 *Xeito* (say *SHAY-toh*) is Galician for a way of doing things, a knack.
 
 One inbox for the questions of all your Claude Code projects, in Naveta or Obsidian. An agent asks, with a recommendation. You answer there, and the answer reaches the right project on its own.
