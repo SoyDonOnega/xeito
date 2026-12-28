@@ -15,6 +15,7 @@ import re
 import secrets
 import shutil
 import signal
+import socketserver
 import subprocess
 import sys
 import threading
@@ -150,6 +151,13 @@ def notify(title, text, address, brief=False):
     subprocess.run(command, capture_output=True, timeout=10, check=True)
 
 
+class Local(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        """Without the search for the name of this computer that Python does here: with a slow DNS it delays the opening."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def receiver(inbox, names, origin):
     """Naveta only takes images, so attached files come here. So do the notices, if the browser does not give them.
     Only the page that has the token can send."""
@@ -194,7 +202,7 @@ def receiver(inbox, names, origin):
         def log_message(self, *args):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = Local(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return {"port": server.server_address[1], "token": token, "settings": sys.platform == "darwin"}
 

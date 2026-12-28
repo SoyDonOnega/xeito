@@ -112,7 +112,7 @@ See [ROADMAP.md](ROADMAP.md). It also has what somebody needs to go on with the 
 ## Develop
 
 ```
-python3 -m unittest discover tests
+python3 tests/all.py
 claude plugin validate .
 node tests/page.mjs <folder of Naveta>
 ```

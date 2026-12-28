@@ -552,6 +552,10 @@ class Attach(unittest.TestCase):
         self.assertEqual(send("http://127.0.0.1:1", door["token"]), 200)
         self.assertEqual((self.inbox / "Attachments/One/b.txt").read_bytes(), b"hi")
 
+    def test_opening_does_not_wait_for_the_dns(self):
+        with unittest.mock.patch("socket.getfqdn", side_effect=AssertionError("asked for a name")):
+            self.assertTrue(opener.receiver(self.inbox, self.NAMES, "http://127.0.0.1:1")["port"])
+
     def test_a_notice_never_runs_its_text(self):
         title, text = '-e "x"', '" & do shell script "touch x'
         for system in ("darwin", "linux"):
