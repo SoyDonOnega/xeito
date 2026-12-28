@@ -4,7 +4,9 @@
 
 > **Beta.** Funciona y está probado con un proyecto de prueba, pero es nuevo. No conectes todavía un proyecto que pueda enviar mensajes, gastar dinero o borrar. [Por qué](SECURITY.md).
 
-▶ [Mira el vídeo de 67 segundos](docs/xeito.mp4) (en inglés)
+▶ El vídeo de 67 segundos, en inglés. Empieza sin sonido: actívalo en el reproductor.
+
+https://github.com/user-attachments/assets/d6dfb492-4257-4ced-8be1-8802a9b98ba3
 
 *Xeito* (se dice «sheito») es «manera» o «maña» en gallego.
 
