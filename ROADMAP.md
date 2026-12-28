@@ -1,10 +1,10 @@
 # Roadmap and handoff
 
-Everything that somebody needs to go on with Xeito from zero: what it is, how it is built, what is proven, what is missing and what to do next. Checked against the code on 2026-12-28, at version 0.4.3.
+Everything that somebody needs to go on with Xeito from zero: what it is, how it is built, what is proven, what is missing and what to do next. Checked against the code on 2026-12-28, at version 0.4.4.
 
 ## Start here
 
-1. Read this page, then [README.md](README.md) and [SECURITY.md](SECURITY.md). The rules that the agents follow are in `skills/setup/assets/en/guide.md`.
+1. Read this page, then [README.md](README.md) and [SECURITY.md](SECURITY.md). The rules that the agents follow are in `skills/setup/assets/texts/guide.md`.
 2. Clone the repository and run the three checks of [Work on it](#work-on-it). All three pass at this version.
 3. The next thing to do is the first item of [Now](#now).
 
@@ -35,8 +35,8 @@ A Claude Code plugin with two skills. `/xeito:setup` creates the inbox and conne
 | `skills/open/assets/xeito.js`, `obsidian.js` | What each screen gives to the page: files, notices, opening a note |
 | `skills/open/scripts/open.py` | Starts Naveta, runs the sync, receives attached files and shows the notices of the system |
 | `skills/setup/scripts/files.py` | `init`, `add`, `connect`, `texts` and `obsidian`: creates and updates everything in the inbox |
-| `skills/setup/assets/names.json` | Every visible name, in English and Spanish. The names are also the names of the properties |
-| `skills/setup/assets/en`, `es` | The guide for the agents, the card and the texts that the person pastes |
+| `skills/setup/assets/names.json` | Every visible name. The names are also the names of the properties |
+| `skills/setup/assets/texts` | The guide for the agents, the card and the texts that the person pastes |
 | `skills/setup/assets/files` | The question template, the table, the workflow and `fire.py` |
 | `skills/setup/references` | Connect, update, remove and troubleshooting |
 
@@ -173,7 +173,7 @@ To try a change by hand, use an inbox made for it: `git init` in an empty folder
 
 - **An open screen pushes every change in the inbox within seconds.** Close it before you run `files.py` there.
 - **`open.py` runs from the installed plugin,** not from your clone. Check that both are the same version.
-- **The texts are twice.** Change `en` and `es` together: the tests compare them.
+- **An inbox in Spanish, from before 0.4.4, cannot be updated.** It opens and takes answers, because its names are in its own `xeito.json`.
 - **A name with quotes, apostrophes or backslashes breaks the table** of `names.json`. The tests look for it.
 - **In Obsidian, `aria-label` shows as a floating sign.** Use hidden text (`xeito-hid`).
 - **On a Mac, a notice that was delivered may not have been shown.** The setting is in System Settings, Notifications, Xeito. `/usr/bin/log show` on `usernoted` says which of the two.

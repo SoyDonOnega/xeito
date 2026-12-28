@@ -29,7 +29,7 @@ git('symbolic-ref', 'HEAD', 'refs/heads/main')
 git('config', 'user.name', 't')
 git('config', 'user.email', 't')
 const files = join(repo, 'skills/setup/scripts/files.py')
-run('python3', files, 'init', inbox, '--lang', 'en', '--repo', 'me/inbox')
+run('python3', files, 'init', inbox, '--repo', 'me/inbox')
 run('python3', files, 'add', inbox, 'Shop')
 const n = JSON.parse(fs.readFileSync(join(inbox, 'xeito.json'), 'utf8')).names
 const template = fs.readFileSync(join(inbox, n.f_template), 'utf8')
