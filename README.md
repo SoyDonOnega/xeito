@@ -1,7 +1,5 @@
 <h1><img src="docs/logo.png" alt="" width="40" height="40" align="top"> Xeito</h1>
 
-[Español](README.es.md)
-
 > **Beta.** It works and it is tested with a trial project, but it is new. Do not connect a project that can send messages, spend money or delete yet. [Why](SECURITY.md).
 
 ▶ The 67-second tour. It starts muted: turn the sound on in the player.
