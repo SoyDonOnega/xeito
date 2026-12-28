@@ -24,55 +24,44 @@ import open as opener  # noqa: E402
 import fire  # noqa: E402
 
 VALUES = {k: "X" for k in ("repo", "inbox_url", "guide_url", "decisions_url", "card_url", "project_name", "timezone")}
+TEXTS = SKILL / "assets" / "texts"
 NAMES = json.loads((SKILL / "assets" / "names.json").read_text(encoding="utf-8"))
 
 
 class Kit(unittest.TestCase):
-    def test_languages_match(self):
-        self.assertEqual(set(NAMES["en"]), set(NAMES["es"]))
-        files = [{p.name for p in (SKILL / "assets" / lang).iterdir()} for lang in ("en", "es")]
-        self.assertEqual(files[0], files[1])
-
     def test_names_are_safe_in_formulas(self):
-        for lang in NAMES.values():
-            for key, value in lang.items():
-                self.assertNotRegex(value, r"['\"\\]", key)
+        for key, value in NAMES.items():
+            self.assertNotRegex(value, r"['\"\\]", key)
 
     def test_templates_render_whole(self):
-        for lang in ("en", "es"):
-            for path in (SKILL / "assets" / lang).iterdir():
-                self.assertNotIn("{{", files.fill(path, lang, **VALUES), path.name)
+        for path in TEXTS.iterdir():
+            self.assertNotIn("{{", files.fill(path, **VALUES), path.name)
 
     def test_missing_value_is_reported(self):
         with self.assertRaisesRegex(SystemExit, "card_url"):
-            files.fill(SKILL / "assets/en/project-instructions.md", "en", **{**VALUES, "card_url": "{{card_url}}"})
+            files.fill(TEXTS / "project-instructions.md", **{**VALUES, "card_url": "{{card_url}}"})
 
     def test_create_task_carries_the_task_text_and_time_zone(self):
-        for lang in ("en", "es"):
-            folder = SKILL / "assets" / lang
-            message = files.fill(folder / "create-task.md", lang, **{**VALUES, "timezone": "Europe/Madrid"})
-            self.assertIn(files.fill(folder / "answer-task.md", lang, **VALUES).strip(), message)
-            self.assertIn("CRON_TZ=Europe/Madrid 7 8 * * *", message)
+        message = files.fill(TEXTS / "create-task.md", **{**VALUES, "timezone": "Europe/Madrid"})
+        self.assertIn(files.fill(TEXTS / "answer-task.md", **VALUES).strip(), message)
+        self.assertIn("CRON_TZ=Europe/Madrid 7 8 * * *", message)
 
     def test_one_answer_is_enough(self):
-        for lang, second in (("en", "ask for approval in the conversation"), ("es", "pide el visto bueno en la conversación")):
-            folder = SKILL / "assets" / lang
-            for path in folder.iterdir():
-                self.assertNotIn(second, path.read_text(encoding="utf-8"), path.name)
-            for name in ("guide.md", "answer-task.md"):
-                self.assertRegex((folder / name).read_text(encoding="utf-8"), r"4 (hours|horas)", name)
+        for path in TEXTS.iterdir():
+            self.assertNotIn("ask for approval in the conversation", path.read_text(encoding="utf-8"), path.name)
+        for name in ("guide.md", "answer-task.md"):
+            self.assertIn("4 hours", (TEXTS / name).read_text(encoding="utf-8"), name)
         self.assertIn("240 : 30", (REPO / "skills/open/assets/panel.js").read_text(encoding="utf-8"))
 
     def test_the_task_points_to_the_loop_of_the_guide(self):
-        for lang, title in (("en", "Carry on until the next question"), ("es", "Seguir hasta la próxima pregunta")):
-            for name in ("answer-task.md", "guide.md"):
-                out = files.fill(SKILL / "assets" / lang / name, lang, **VALUES)
-                self.assertIn(title, out, name)
-            self.assertIn(NAMES[lang]["step"], out)
+        for name in ("answer-task.md", "guide.md"):
+            out = files.fill(TEXTS / name, **VALUES)
+            self.assertIn("Carry on until the next question", out, name)
+        self.assertIn(NAMES["step"], out)
 
     def test_no_name_is_left_unused(self):
         texts = "".join(p.read_text(encoding="utf-8") for p in (REPO / "skills").rglob("*") if p.suffix in {".md", ".js", ".py", ".base", ".yml"})
-        for name in NAMES["en"]:
+        for name in NAMES:
             self.assertRegex(texts, rf"""\{{\{{{name}\}}\}}|\.{name}\b|["']{name}["']""", name)
 
     def test_nothing_private(self):
@@ -88,8 +77,8 @@ class Files(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = pathlib.Path(self.temp.name)
         self.git("init", "-q", "-b", "main")
-        files.init(self.root, "es", "me/inbox")
-        files.add(self.root, "Tienda")
+        files.init(self.root, "me/inbox")
+        files.add(self.root, "Shop")
         self.config = files.read(self.root)
         self.commit()
 
@@ -102,21 +91,21 @@ class Files(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def test_a_connected_project_starts_with_a_sign_of_life(self):
-        card = self.root / "Proyectos/Tienda.md"
+        card = self.root / "Projects/Shop.md"
         before = card.read_text(encoding="utf-8")
-        self.assertIn('Última señal: ""', before)
-        files.connect(self.root, "Tienda", "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire")
+        self.assertIn('Last sign: ""', before)
+        files.connect(self.root, "Shop", "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire")
         after = card.read_text(encoding="utf-8")
-        self.assertRegex(after, r'(?m)^Última señal: "20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ"$')
-        self.assertEqual(after.count("Última señal"), 1)
+        self.assertRegex(after, r'(?m)^Last sign: "20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ"$')
+        self.assertEqual(after.count("Last sign"), 1)
         self.assertEqual(before.split("---")[2], after.split("---")[2])
-        files.init(self.root, "es", "me/inbox")  # an update does not renew it
+        files.init(self.root, "me/inbox")  # an update does not renew it
         self.assertEqual(card.read_text(encoding="utf-8"), after)
 
-    def ask(self, status, project="Tienda", name="¿Qué pasarela?"):
-        text = (self.root / "Plantillas/Pregunta.md").read_text(encoding="utf-8")
-        text = text.replace('Proyecto: ""', f'Proyecto: "{project}"').replace('Estado: "Pendiente"', f'Estado: "{status}"')
-        (self.root / "Preguntas" / f"{name}.md").write_text(text, encoding="utf-8")
+    def ask(self, status, project="Shop", name="Which café?"):
+        text = (self.root / "Templates/Question.md").read_text(encoding="utf-8")
+        text = text.replace('Project: ""', f'Project: "{project}"').replace('Status: "Pending"', f'Status: "{status}"')
+        (self.root / "Questions" / f"{name}.md").write_text(text, encoding="utf-8")
         return self.commit()
 
     def answered(self, before, after):
@@ -128,77 +117,85 @@ class Files(unittest.TestCase):
             os.chdir(here)
 
     def test_only_a_new_answer_starts_the_project(self):
-        a = self.ask("Pendiente")
-        b = self.ask("De acuerdo")
-        c = self.ask("Recogida")
-        d = self.ask("Aplicada")
-        self.assertEqual([self.answered(*p) for p in ((a, b), (b, c), (c, d))], [["Tienda"], [], []])
+        a = self.ask("Pending")
+        b = self.ask("Agreed")
+        c = self.ask("Picked up")
+        d = self.ask("Applied")
+        self.assertEqual([self.answered(*p) for p in ((a, b), (b, c), (c, d))], [["Shop"], [], []])
 
     def test_two_answers_start_each_project_once(self):
         a = self.commit()
-        self.ask("De acuerdo", name="1")
-        self.ask("Contestada", name="2")
-        b = self.ask("Contestada", project="[[Web]]", name="3")
-        self.assertEqual(self.answered(a, b), ["Tienda", "Web"])
+        self.ask("Agreed", name="1")
+        self.ask("Answered", name="2")
+        b = self.ask("Answered", project="[[Web]]", name="3")
+        self.assertEqual(self.answered(a, b), ["Shop", "Web"])
 
     def test_unknown_previous_commit_reads_everything(self):
-        self.assertEqual(self.answered("0" * 40, self.ask("De acuerdo")), ["Tienda"])
+        self.assertEqual(self.answered("0" * 40, self.ask("Agreed")), ["Shop"])
 
     def test_an_answer_that_nobody_took_starts_again(self):
-        self.ask("De acuerdo", name="1")
-        self.ask("Contestada", name="2")
-        self.ask("Recogida", project="Web", name="3")
-        self.ask("Pendiente", project="Web", name="4")
+        self.ask("Agreed", name="1")
+        self.ask("Answered", name="2")
+        self.ask("Picked up", project="Web", name="3")
+        self.ask("Pending", project="Web", name="4")
         here = pathlib.Path.cwd()
         try:
             os.chdir(self.root)
             self.assertEqual(fire.forgotten(self.config), [])  # just answered: its call is on its way
-            self.assertEqual(fire.forgotten(self.config, time.time() + 1900), ["Tienda"])
+            self.assertEqual(fire.forgotten(self.config, time.time() + 1900), ["Shop"])
         finally:
             os.chdir(here)
 
     def test_nothing_is_done_twice(self):
-        for lang in ("en", "es"):
-            for name in ("guide.md", "answer-task.md"):
-                self.assertIn(NAMES[lang]["t_begun"], files.fill(SKILL / "assets" / lang / name, lang, **VALUES), name)
+        for name in ("guide.md", "answer-task.md"):
+            self.assertIn(NAMES["t_begun"], files.fill(TEXTS / name, **VALUES), name)
 
     def test_text_in_a_pending_row_is_a_draft(self):
-        a = self.ask("Pendiente")
-        path = self.root / "Preguntas/¿Qué pasarela?.md"
-        path.write_text(path.read_text(encoding="utf-8").replace('Respuesta: ""', 'Respuesta: "Estado: De acuerdo"'), encoding="utf-8")
+        a = self.ask("Pending")
+        path = self.root / "Questions/Which café?.md"
+        path.write_text(path.read_text(encoding="utf-8").replace('Answer: ""', 'Answer: "Status: Agreed"'), encoding="utf-8")
         self.assertEqual(self.answered(a, self.commit()), [])
 
     def test_the_token_only_goes_to_claude(self):
         with self.assertRaises(SystemExit):
-            files.connect(self.root, "Tienda", "https://example.com/v1/claude_code/routines/trig_1/fire")
+            files.connect(self.root, "Shop", "https://example.com/v1/claude_code/routines/trig_1/fire")
         self.assertIsNone(fire.FIRE.fullmatch("https://api.anthropic.com.example.com/v1/claude_code/routines/trig_1/fire"))
 
     def test_running_init_again_keeps_the_work(self):
-        card = self.root / "Proyectos/Tienda.md"
+        card = self.root / "Projects/Shop.md"
         card.write_text("mine", encoding="utf-8")
-        files.connect(self.root, "Tienda", "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire")
-        files.init(self.root, "es", "me/inbox")
+        files.connect(self.root, "Shop", "https://api.anthropic.com/v1/claude_code/routines/trig_1/fire")
+        files.init(self.root, "me/inbox")
         self.assertEqual(card.read_text(encoding="utf-8"), "mine")
-        self.assertTrue(files.read(self.root)["projects"]["Tienda"]["fire"])
+        self.assertTrue(files.read(self.root)["projects"]["Shop"]["fire"])
 
     def test_the_page_is_called_xeito(self):
         self.assertEqual(self.config["names"]["v_turn"], "Xeito")
-        self.assertIn("«To Do»", (self.root / "Guía de los agentes.md").read_text(encoding="utf-8"))
+        self.assertIn('"To Do"', (self.root / "Agent guide.md").read_text(encoding="utf-8"))
 
     def test_snooze_is_in_every_screen(self):
         self.assertTrue(self.config["names"]["z_tomorrow"] and self.config["names"]["p_until"])
-        self.assertIn("Pospuesta hasta:", (self.root / "Plantillas/Pregunta.md").read_text(encoding="utf-8"))
-        self.assertIn('formula.urgency != "8 · Pospuesta"', (self.root / "Necesita de ti.base").read_text(encoding="utf-8"))
+        self.assertIn("Snoozed until:", (self.root / "Templates/Question.md").read_text(encoding="utf-8"))
+        self.assertIn('formula.urgency != "8 · Snoozed"', (self.root / "Needs you.base").read_text(encoding="utf-8"))
 
     def test_snoozing_does_not_start_the_project(self):
-        before = self.ask("Pendiente", name="1")
-        path = self.root / "Preguntas/1.md"
-        path.write_text(path.read_text(encoding="utf-8").replace("Pospuesta hasta:", 'Pospuesta hasta: "2030-01-01T09:00:00"'), encoding="utf-8")
+        before = self.ask("Pending", name="1")
+        path = self.root / "Questions/1.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("Snoozed until:", 'Snoozed until: "2030-01-01T09:00:00"'), encoding="utf-8")
         self.assertEqual(self.answered(before, self.commit()), [])
+
+    def test_an_old_inbox_in_spanish_is_left_as_it_is(self):
+        files.save(self.root, {**self.config, "lang": "es"})
+        before = self.commit()
+        for change in (lambda: files.init(self.root, "me/inbox"), lambda: files.add(self.root, "Web"), lambda: files.texts(self.root, "Shop", "UTC")):
+            with self.assertRaisesRegex(SystemExit, "Spanish"):
+                change()
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual(self.commit() and self.git("diff", before, "HEAD"), "")
 
     def test_init_asks_for_the_clone_first(self):
         with self.assertRaisesRegex(SystemExit, "clone"):
-            files.init(self.root / "nowhere", "es", "me/inbox")
+            files.init(self.root / "nowhere", "me/inbox")
 
     def test_workflow_keeps_its_expressions(self):
         self.assertIn("${{ toJSON(secrets) }}", (self.root / ".github/workflows/xeito.yml").read_text(encoding="utf-8"))
@@ -214,7 +211,7 @@ class Sync(unittest.TestCase):
         self.base = pathlib.Path(temp.name).resolve()
         self.git(self.base, "init", "-q", "--bare", "-b", "main", "remote.git")
         self.mine = self.clone("mine")
-        files.init(self.mine, "en", "me/inbox")
+        files.init(self.mine, "me/inbox")
         for name in ("A", "B"):
             self.note(self.mine, name).write_text(f'---\nQuestion: "{name}?"\nRecommendation: "Send it"\nAnswer: ""\nStatus: "Pending"\n---\n\nTo Ana: see you on Monday.\n', encoding="utf-8")
         self.push(self.mine)
@@ -501,7 +498,7 @@ const offline = look({ problem: 'no connection' })
 look({})
 clock += 130000
 console.log(JSON.stringify([first, offline, look({})]))
-""" % json.dumps(NAMES["en"])
+""" % json.dumps(NAMES)
         with tempfile.TemporaryDirectory() as temp:
             path = pathlib.Path(temp) / "page.mjs"
             path.write_text(script, encoding="utf-8")
@@ -583,7 +580,7 @@ class Open(unittest.TestCase):
         self.inbox, self.naveta = self.base / "inbox", self.base / "naveta"
         for folder in (self.inbox, self.naveta / "scripts"):
             folder.mkdir(parents=True)
-        files.init(self.inbox, "en", "me/inbox")
+        files.init(self.inbox, "me/inbox")
         subprocess.run(["git", "init", "-q", str(self.inbox)], check=True)
         (self.naveta / "scripts/root.js").write_text(f'console.log(JSON.stringify({{port: {self.port}, config: "x"}}))', encoding="utf-8")
         (self.naveta / "server.js").write_text(f'require("fs").writeFileSync("{self.base}/pid", String(process.pid)); require("http").createServer((q, r) => r.end(JSON.stringify({{config: "x"}}))).listen({self.port}, "127.0.0.1")', encoding="utf-8")
@@ -636,7 +633,7 @@ class Obsidian(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             folder = pathlib.Path(temp)
             script = str(REPO / "skills/setup/scripts/files.py")
-            subprocess.run([sys.executable, script, "init", temp, "--lang", "en", "--repo", "a/b"], check=True, capture_output=True)
+            subprocess.run([sys.executable, script, "init", temp, "--repo", "a/b"], check=True, capture_output=True)
             (folder / ".obsidian").mkdir()
             (folder / ".obsidian/community-plugins.json").write_text('["other"]', encoding="utf-8")
             for _ in range(2):

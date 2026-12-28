@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create or extend an inbox, inside a clone of its private repository.
 
-  files.py init <folder> --lang en --repo owner/name
+  files.py init <folder> --repo owner/name
   files.py add <folder> <project>
   files.py connect <folder> <project> <fire URL>
   files.py texts <folder> <project> --timezone Europe/Madrid
@@ -35,8 +35,8 @@ def load(path):
     return text
 
 
-def fill(path, lang, **values):
-    table = {**json.loads((ASSETS / "names.json").read_text(encoding="utf-8"))[lang], **values}
+def fill(path, **values):
+    table = {**json.loads((ASSETS / "names.json").read_text(encoding="utf-8")), **values}
     text = TOKEN.sub(lambda m: table.get(m.group(1), m.group(0)), load(path))
     left = sorted(set(TOKEN.findall(text)))
     if left:
@@ -57,6 +57,13 @@ def read(folder):
     if not path.exists():
         sys.exit("this folder has no xeito.json: run init first")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def english(config):
+    """The texts are only in English since 0.4.4. An older inbox in Spanish still opens and takes answers, but nothing new can be written in it."""
+    if config.get("lang", "en") != "en":
+        sys.exit("this inbox is in Spanish and Xeito is now only in English: it still opens and takes answers, but to update it or add projects, create a new inbox")
+    return config
 
 
 def save(folder, config):
@@ -90,19 +97,17 @@ def places(config, project=None):
     return values
 
 
-def init(folder, lang, repo):
+def init(folder, repo):
     if not folder.is_dir():
         sys.exit("that folder does not exist: clone the private repository there first")
-    old = read(folder) if (folder / "xeito.json").exists() else {"projects": {}}
-    if old.get("lang", lang) != lang:
-        sys.exit("this inbox already exists in another language")
-    names = json.loads((ASSETS / "names.json").read_text(encoding="utf-8"))[lang]
-    config = {"version": 1, "lang": lang, "repo": repo, "names": {k: v for k, v in names.items() if k.startswith(KEEP)}, "projects": old["projects"]}
+    old = english(read(folder)) if (folder / "xeito.json").exists() else {"projects": {}}
+    names = json.loads((ASSETS / "names.json").read_text(encoding="utf-8"))
+    config = {"version": 1, "repo": repo, "names": {k: v for k, v in names.items() if k.startswith(KEEP)}, "projects": old["projects"]}
     save(folder, config)
-    put(folder / names["f_guide"], fill(ASSETS / lang / "guide.md", lang, **places(config)), True)
-    put(folder / names["f_template"], fill(ASSETS / "files" / "question.md", lang), True)
-    put(folder / (names["inbox"] + ".base"), fill(ASSETS / "files" / "inbox.base", lang), True)
-    put(folder / ".github/workflows/xeito.yml", fill(ASSETS / "files" / "xeito.yml", lang), True)
+    put(folder / names["f_guide"], fill(ASSETS / "texts" / "guide.md", **places(config)), True)
+    put(folder / names["f_template"], fill(ASSETS / "files" / "question.md"), True)
+    put(folder / (names["inbox"] + ".base"), fill(ASSETS / "files" / "inbox.base"), True)
+    put(folder / ".github/workflows/xeito.yml", fill(ASSETS / "files" / "xeito.yml"), True)
     put(folder / ".github/xeito/fire.py", (ASSETS / "files" / "fire.py").read_text(encoding="utf-8"), True)
     put(folder / names["f_decisions"], f"# {names['decisions']}\n\n| {names['d_date']} | {names['p_project']} | {names['d_decision']} | {names['d_why']} |\n|---|---|---|---|\n")
     put(folder / names["f_questions"] / ".gitkeep", "")
@@ -114,7 +119,7 @@ def init(folder, lang, repo):
 
 
 def add(folder, project):
-    config = read(folder)
+    config = english(read(folder))
     if not re.fullmatch(r"[^\\/:*?\"<>|#^\[\]%.][^\\/:*?\"<>|#^\[\]%]*", project):
         sys.exit("that project name cannot be a file name")
     secret = secret_name(project)
@@ -122,7 +127,7 @@ def add(folder, project):
         sys.exit(f"another project already uses the secret {secret}: choose another name")
     config["projects"].setdefault(project, {"fire": "", "secret": secret})
     save(folder, config)
-    put(folder / config["names"]["f_projects"] / (project + ".md"), fill(ASSETS / config["lang"] / "card.md", config["lang"]))
+    put(folder / config["names"]["f_projects"] / (project + ".md"), fill(ASSETS / "texts" / "card.md"))
     print("secret: " + secret)
 
 
@@ -138,11 +143,11 @@ def connect(folder, project, url):
 
 
 def texts(folder, project, timezone):
-    config = read(folder)
+    config = english(read(folder))
     if project not in config["projects"]:
         sys.exit("unknown project: run add first")
     for name in ("project-instructions.md", "permission.md", "create-task.md"):
-        print(f"===== {name}\n" + fill(ASSETS / config["lang"] / name, config["lang"], timezone=timezone, **places(config, project)))
+        print(f"===== {name}\n" + fill(ASSETS / "texts" / name, timezone=timezone, **places(config, project)))
 
 
 def obsidian(folder):
@@ -170,7 +175,6 @@ def main():
         sub = commands.add_parser(name)
         sub.add_argument("folder", type=pathlib.Path)
         if name == "init":
-            sub.add_argument("--lang", required=True, choices=["en", "es"])
             sub.add_argument("--repo", required=True)
         elif name != "obsidian":
             sub.add_argument("project")
